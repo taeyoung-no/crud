@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.crud.user.LoginResponse;
 import com.example.crud.user.UserResponse;
 import com.example.crud.user.UserService;
 import org.junit.jupiter.api.DisplayName;
@@ -17,13 +16,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import jakarta.servlet.http.Cookie;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest
-@Import({SecurityConfig.class, JwtProvider.class})
+@Import({SecurityConfig.class, JwtProvider.class, TokenCookies.class})
 @TestPropertySource(properties = {
 		"jwt.secret=dGVzdC1zZWNyZXQta2V5LW11c3QtYmUtMzItYnl0ZXM=",
-		"jwt.expiration-ms=3600000"
+		"jwt.access-expiration-ms=3600000",
+		"jwt.refresh-expiration-ms=3600000"
 })
 class SecurityConfigTest {
 
@@ -52,13 +53,29 @@ class SecurityConfigTest {
 	@Test
 	@DisplayName("로그인은 토큰 불필요")
 	void loginIsPublic() throws Exception {
-		given(userService.login(any())).willReturn(new LoginResponse("token"));
+		given(userService.login(any())).willReturn(new Tokens("access", "refresh"));
 
 		mockMvc.perform(post("/api/users/login")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
 								{"username": "username", "password": "qwer1234"}
 								"""))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("토큰 갱신은 액세스 토큰 불필요")
+	void refreshIsPublic() throws Exception {
+		given(userService.refresh("refresh")).willReturn(new Tokens("access", "refresh"));
+
+		mockMvc.perform(post("/api/users/refresh").cookie(new Cookie(TokenCookies.REFRESH_TOKEN, "refresh")))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("로그아웃은 액세스 토큰 불필요")
+	void logoutIsPublic() throws Exception {
+		mockMvc.perform(post("/api/users/logout").cookie(new Cookie(TokenCookies.REFRESH_TOKEN, "refresh")))
 				.andExpect(status().isOk());
 	}
 

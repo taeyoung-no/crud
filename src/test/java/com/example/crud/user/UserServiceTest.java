@@ -9,7 +9,8 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.example.crud.global.security.JwtProvider;
+import com.example.crud.global.security.TokenService;
+import com.example.crud.global.security.Tokens;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ class UserServiceTest {
 	private PasswordEncoder passwordEncoder;
 
 	@Mock
-	private JwtProvider jwtProvider;
+	private TokenService tokenService;
 
 	@InjectMocks
 	private UserService userService;
@@ -71,11 +72,11 @@ class UserServiceTest {
 	void login() {
 		given(userRepository.findByUsername("username")).willReturn(Optional.of(new User(1L, "username", "encoded")));
 		given(passwordEncoder.matches("qwer1234", "encoded")).willReturn(true);
-		given(jwtProvider.createToken(1L)).willReturn("token");
+		given(tokenService.issue(1L)).willReturn(new Tokens("access", "refresh"));
 
-		LoginResponse response = userService.login(new LoginRequest("username", "qwer1234"));
+		Tokens tokens = userService.login(new LoginRequest("username", "qwer1234"));
 
-		assertThat(response.accessToken()).isEqualTo("token");
+		assertThat(tokens).isEqualTo(new Tokens("access", "refresh"));
 	}
 
 	@Test
@@ -83,7 +84,7 @@ class UserServiceTest {
 	void loginWithUnknownUsername() {
 		assertThatThrownBy(() -> userService.login(new LoginRequest("username", "qwer1234")))
 				.isInstanceOf(InvalidLoginException.class);
-		verify(jwtProvider, never()).createToken(any());
+		verify(tokenService, never()).issue(any());
 	}
 
 	@Test
@@ -94,7 +95,7 @@ class UserServiceTest {
 
 		assertThatThrownBy(() -> userService.login(new LoginRequest("username", "qwer1234")))
 				.isInstanceOf(InvalidLoginException.class);
-		verify(jwtProvider, never()).createToken(any());
+		verify(tokenService, never()).issue(any());
 	}
 
 	@Test

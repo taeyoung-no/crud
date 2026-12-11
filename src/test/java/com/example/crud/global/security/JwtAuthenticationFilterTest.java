@@ -2,6 +2,7 @@ package com.example.crud.global.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.AfterEach;
@@ -19,7 +20,7 @@ class JwtAuthenticationFilterTest {
 	private static final String SECRET = Base64.getEncoder()
 			.encodeToString("test-secret-key-must-be-32-bytes".getBytes(StandardCharsets.UTF_8));
 
-	private final JwtProvider jwtProvider = new JwtProvider(SECRET, 3_600_000L);
+	private final JwtProvider jwtProvider = new JwtProvider(SECRET, 3_600_000L, 3_600_000L);
 	private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(jwtProvider);
 
 	@AfterEach
@@ -32,7 +33,7 @@ class JwtAuthenticationFilterTest {
 	void validToken() throws Exception {
 		MockFilterChain chain = new MockFilterChain();
 
-		filter.doFilter(requestWithAuthorization("Bearer " + jwtProvider.createToken(1L)), new MockHttpServletResponse(), chain);
+		filter.doFilter(requestWithAccessToken(jwtProvider.createAccessToken(1L)), new MockHttpServletResponse(), chain);
 
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
 		assertThat(authentication).isNotNull();
@@ -41,8 +42,8 @@ class JwtAuthenticationFilterTest {
 	}
 
 	@Test
-	@DisplayName("Authorization 헤더 누락")
-	void noHeader() throws Exception {
+	@DisplayName("액세스 토큰 쿠키 누락")
+	void noCookie() throws Exception {
 		MockFilterChain chain = new MockFilterChain();
 
 		filter.doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(), chain);
@@ -56,26 +57,40 @@ class JwtAuthenticationFilterTest {
 	void invalidToken() throws Exception {
 		MockFilterChain chain = new MockFilterChain();
 
-		filter.doFilter(requestWithAuthorization("Bearer not-a-jwt"), new MockHttpServletResponse(), chain);
+		filter.doFilter(requestWithAccessToken("not-a-jwt"), new MockHttpServletResponse(), chain);
 
 		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
 		assertThat(chain.getRequest()).isNotNull();
 	}
 
 	@Test
-	@DisplayName("Bearer가 아님")
-	void notBearer() throws Exception {
+	@DisplayName("리프레시 토큰")
+	void refreshToken() throws Exception {
 		MockFilterChain chain = new MockFilterChain();
 
-		filter.doFilter(requestWithAuthorization("Basic dXNlcm5hbWU6cXdlcjEyMzQ="), new MockHttpServletResponse(), chain);
+		filter.doFilter(requestWithAccessToken(jwtProvider.createRefreshToken(1L, "session", "token")),
+				new MockHttpServletResponse(), chain);
 
 		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
 		assertThat(chain.getRequest()).isNotNull();
 	}
 
-	private static MockHttpServletRequest requestWithAuthorization(String value) {
+	@Test
+	@DisplayName("Authorization 헤더는 무시")
+	void authorizationHeader() throws Exception {
+		MockFilterChain chain = new MockFilterChain();
 		MockHttpServletRequest request = new MockHttpServletRequest();
-		request.addHeader(HttpHeaders.AUTHORIZATION, value);
+		request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + jwtProvider.createAccessToken(1L));
+
+		filter.doFilter(request, new MockHttpServletResponse(), chain);
+
+		assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+		assertThat(chain.getRequest()).isNotNull();
+	}
+
+	private static MockHttpServletRequest requestWithAccessToken(String token) {
+		MockHttpServletRequest request = new MockHttpServletRequest();
+		request.setCookies(new Cookie(TokenCookies.ACCESS_TOKEN, token));
 		return request;
 	}
 
