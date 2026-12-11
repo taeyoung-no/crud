@@ -6,6 +6,7 @@ import com.example.crud.user.UserNotFoundException;
 import com.example.crud.user.UserRepository;
 import com.example.crud.user.UserResponse;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,11 +15,14 @@ public class PostService {
 
 	private final PostRepository postRepository;
 	private final UserRepository userRepository;
+	private final PostLikeRepository postLikeRepository;
 	private final ImageStorage imageStorage;
 
-	public PostService(PostRepository postRepository, UserRepository userRepository, ImageStorage imageStorage) {
+	public PostService(PostRepository postRepository, UserRepository userRepository,
+			PostLikeRepository postLikeRepository, ImageStorage imageStorage) {
 		this.postRepository = postRepository;
 		this.userRepository = userRepository;
+		this.postLikeRepository = postLikeRepository;
 		this.imageStorage = imageStorage;
 	}
 
@@ -45,12 +49,29 @@ public class PostService {
 				.toList();
 	}
 
+	@Transactional
+	public void like(Long userId, Long postId) {
+		Post post = postRepository.findById(postId)
+				.orElseThrow(PostNotFoundException::new);
+		User user = userRepository.findById(userId)
+				.orElseThrow(UserNotFoundException::new);
+		if (postLikeRepository.existsByPostIdAndUserId(postId, userId)) {
+			throw new AlreadyLikedException();
+		}
+		try {
+			postLikeRepository.save(new PostLike(post, user));
+		} catch (DataIntegrityViolationException e) {
+			throw new AlreadyLikedException();
+		}
+	}
+
 	private PostResponse toResponse(Post post) {
 		List<String> imageUrls = post.getImages().stream()
 				.map(image -> imageStorage.getUrl(image.getImageKey()))
 				.toList();
 		return new PostResponse(post.getId(), post.getTitle(), post.getContent(),
-				UserResponse.from(post.getAuthor()), post.getCreatedAt(), imageUrls);
+				UserResponse.from(post.getAuthor()), post.getCreatedAt(), imageUrls,
+				postLikeRepository.countByPostId(post.getId()));
 	}
 
 }

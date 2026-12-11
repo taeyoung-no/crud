@@ -30,6 +30,11 @@ public class PostController {
 		return postService.getPosts();
 	}
 
+	@PostMapping("/{postId}/likes")
+	public void like(@AuthenticationPrincipal Long userId, @PathVariable Long postId) {
+		postService.like(userId, postId);
+	}
+
 	@GetMapping("/{postId}")
 	public PostResponse getPost(@PathVariable Long postId) {
 		return postService.getPost(postId);

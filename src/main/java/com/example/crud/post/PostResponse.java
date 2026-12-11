@@ -10,5 +10,6 @@ public record PostResponse(
 		String content,
 		UserResponse author,
 		LocalDateTime createdAt,
-		List<String> imageUrls) {
+		List<String> imageUrls,
+		long likeCount) {
 }
