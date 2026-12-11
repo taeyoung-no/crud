@@ -1,0 +1,134 @@
+package com.example.crud.post;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.example.crud.user.UserResponse;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(PostController.class)
+@AutoConfigureMockMvc(addFilters = false)
+class PostControllerTest {
+
+	private static final PostResponse RESPONSE = new PostResponse(1L, "title", "content",
+			new UserResponse(1L, "username"), LocalDateTime.of(2026, 12, 11, 12, 0), List.of("url1", "url2"));
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@MockitoBean
+	private PostService postService;
+
+	@AfterEach
+	void clearAuthentication() {
+		SecurityContextHolder.clearContext();
+	}
+
+	@Test
+	@DisplayName("게시글 작성 성공")
+	void create() throws Exception {
+		loginAs(1L);
+		given(postService.create(1L, new CreatePostRequest("title", "content", List.of("key1", "key2"))))
+				.willReturn(RESPONSE);
+
+		mockMvc.perform(post("/api/posts")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "title", "content": "content", "imageKeys": ["key1", "key2"]}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(1))
+				.andExpect(jsonPath("$.title").value("title"))
+				.andExpect(jsonPath("$.content").value("content"))
+				.andExpect(jsonPath("$.author.id").value(1))
+				.andExpect(jsonPath("$.author.username").value("username"))
+				.andExpect(jsonPath("$.createdAt").value("2026-12-11T12:00:00"))
+				.andExpect(jsonPath("$.imageUrls[0]").value("url1"))
+				.andExpect(jsonPath("$.imageUrls[1]").value("url2"));
+	}
+
+	@Test
+	@DisplayName("사진 없이 게시글 작성")
+	void createWithoutImages() throws Exception {
+		loginAs(1L);
+		given(postService.create(1L, new CreatePostRequest("title", "content", null))).willReturn(RESPONSE);
+
+		mockMvc.perform(post("/api/posts")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "title", "content": "content"}
+								"""))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("게시글 형식 오류 400")
+	void createWithInvalidRequest() throws Exception {
+		loginAs(1L);
+
+		mockMvc.perform(post("/api/posts")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "   ", "content": "content"}
+								"""))
+				.andExpect(status().isBadRequest());
+
+		verify(postService, never()).create(anyLong(), any());
+	}
+
+	@Test
+	@DisplayName("게시글 조회 성공")
+	void getPost() throws Exception {
+		given(postService.getPost(1L)).willReturn(RESPONSE);
+
+		mockMvc.perform(get("/api/posts/1"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(1))
+				.andExpect(jsonPath("$.title").value("title"));
+	}
+
+	@Test
+	@DisplayName("게시글 조회 실패 404")
+	void getPostNotFound() throws Exception {
+		given(postService.getPost(1L)).willThrow(new PostNotFoundException());
+
+		mockMvc.perform(get("/api/posts/1"))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	@DisplayName("게시글 목록 조회")
+	void getPosts() throws Exception {
+		given(postService.getPosts()).willReturn(List.of(RESPONSE));
+
+		mockMvc.perform(get("/api/posts"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").value(1))
+				.andExpect(jsonPath("$[0].title").value("title"));
+	}
+
+	private void loginAs(Long userId) {
+		SecurityContextHolder.getContext()
+				.setAuthentication(new UsernamePasswordAuthenticationToken(userId, null, List.of()));
+	}
+
+}

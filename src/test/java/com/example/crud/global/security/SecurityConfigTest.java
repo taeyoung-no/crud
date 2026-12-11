@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.crud.image.ImageStorage;
+import com.example.crud.post.PostService;
 import com.example.crud.user.UserResponse;
 import com.example.crud.user.UserService;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +38,12 @@ class SecurityConfigTest {
 
 	@MockitoBean
 	private UserService userService;
+
+	@MockitoBean
+	private PostService postService;
+
+	@MockitoBean
+	private ImageStorage imageStorage;
 
 	@Test
 	@DisplayName("회원가입은 토큰 불필요")
@@ -83,6 +91,42 @@ class SecurityConfigTest {
 	@DisplayName("내 정보 조회는 토큰 필요")
 	void meRequiresToken() throws Exception {
 		mockMvc.perform(get("/api/users/me"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@DisplayName("게시글 목록 조회는 토큰 불필요")
+	void getPostsIsPublic() throws Exception {
+		mockMvc.perform(get("/api/posts"))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("게시글 조회는 토큰 불필요")
+	void getPostIsPublic() throws Exception {
+		mockMvc.perform(get("/api/posts/1"))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("게시글 작성은 토큰 필요")
+	void createPostRequiresToken() throws Exception {
+		mockMvc.perform(post("/api/posts")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "title", "content": "content"}
+								"""))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@DisplayName("업로드 주소 발급은 토큰 필요")
+	void uploadUrlRequiresToken() throws Exception {
+		mockMvc.perform(post("/api/images/upload-url")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"contentType": "image/jpeg"}
+								"""))
 				.andExpect(status().isUnauthorized());
 	}
 
