@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.crud.comment.CommentService;
 import com.example.crud.image.ImageStorage;
 import com.example.crud.post.PostService;
 import com.example.crud.user.UserResponse;
@@ -44,6 +45,9 @@ class SecurityConfigTest {
 
 	@MockitoBean
 	private ImageStorage imageStorage;
+
+	@MockitoBean
+	private CommentService commentService;
 
 	@Test
 	@DisplayName("회원가입은 토큰 불필요")
@@ -115,6 +119,24 @@ class SecurityConfigTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("""
 								{"title": "title", "content": "content"}
+								"""))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@DisplayName("댓글 목록 조회는 토큰 불필요")
+	void getCommentsIsPublic() throws Exception {
+		mockMvc.perform(get("/api/posts/1/comments"))
+				.andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("댓글 작성은 토큰 필요")
+	void createCommentRequiresToken() throws Exception {
+		mockMvc.perform(post("/api/posts/1/comments")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"content": "comment"}
 								"""))
 				.andExpect(status().isUnauthorized());
 	}
