@@ -1,7 +1,7 @@
 package com.example.crud.user;
 
+import com.example.crud.global.security.JwtProvider;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,10 +10,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
 	private final UserRepository userRepository;
-	private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
+	private final PasswordEncoder passwordEncoder;
+	private final JwtProvider jwtProvider;
 
-	public UserService(UserRepository userRepository) {
+	public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtProvider jwtProvider) {
 		this.userRepository = userRepository;
+		this.passwordEncoder = passwordEncoder;
+		this.jwtProvider = jwtProvider;
 	}
 
 	@Transactional
@@ -27,6 +30,21 @@ public class UserService {
 		} catch (DataIntegrityViolationException e) {
 			throw new DuplicateUsernameException();
 		}
+	}
+
+	@Transactional(readOnly = true)
+	public LoginResponse login(LoginRequest request) {
+		User user = userRepository.findByUsername(request.username())
+				.filter(found -> passwordEncoder.matches(request.password(), found.getPassword()))
+				.orElseThrow(InvalidLoginException::new);
+		return new LoginResponse(jwtProvider.createToken(user.getId()));
+	}
+
+	@Transactional(readOnly = true)
+	public UserResponse getUser(Long userId) {
+		return userRepository.findById(userId)
+				.map(UserResponse::from)
+				.orElseThrow(UserNotFoundException::new);
 	}
 
 }
