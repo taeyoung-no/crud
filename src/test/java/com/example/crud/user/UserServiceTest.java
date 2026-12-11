@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.example.crud.global.security.JwtProvider;
+import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -63,6 +64,54 @@ class UserServiceTest {
 
 		assertThatThrownBy(() -> userService.signup(new SignupRequest("username", "qwer1234")))
 				.isInstanceOf(DuplicateUsernameException.class);
+	}
+
+	@Test
+	@DisplayName("로그인 성공 시 토큰 발급")
+	void login() {
+		given(userRepository.findByUsername("username")).willReturn(Optional.of(new User(1L, "username", "encoded")));
+		given(passwordEncoder.matches("qwer1234", "encoded")).willReturn(true);
+		given(jwtProvider.createToken(1L)).willReturn("token");
+
+		LoginResponse response = userService.login(new LoginRequest("username", "qwer1234"));
+
+		assertThat(response.accessToken()).isEqualTo("token");
+	}
+
+	@Test
+	@DisplayName("로그인 실패 (username 불일치)")
+	void loginWithUnknownUsername() {
+		assertThatThrownBy(() -> userService.login(new LoginRequest("username", "qwer1234")))
+				.isInstanceOf(InvalidLoginException.class);
+		verify(jwtProvider, never()).createToken(any());
+	}
+
+	@Test
+	@DisplayName("로그인 실패 (password 불일치)")
+	void loginWithWrongPassword() {
+		given(userRepository.findByUsername("username")).willReturn(Optional.of(new User(1L, "username", "encoded")));
+		given(passwordEncoder.matches("qwer1234", "encoded")).willReturn(false);
+
+		assertThatThrownBy(() -> userService.login(new LoginRequest("username", "qwer1234")))
+				.isInstanceOf(InvalidLoginException.class);
+		verify(jwtProvider, never()).createToken(any());
+	}
+
+	@Test
+	@DisplayName("회원 조회 성공")
+	void getUser() {
+		given(userRepository.findById(1L)).willReturn(Optional.of(new User(1L, "username", "encoded")));
+
+		UserResponse response = userService.getUser(1L);
+
+		assertThat(response).isEqualTo(new UserResponse(1L, "username"));
+	}
+
+	@Test
+	@DisplayName("회원 조회 실패")
+	void getUserNotFound() {
+		assertThatThrownBy(() -> userService.getUser(1L))
+				.isInstanceOf(UserNotFoundException.class);
 	}
 
 }
