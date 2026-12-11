@@ -1,6 +1,7 @@
 package com.example.crud.user;
 
-import com.example.crud.global.security.JwtProvider;
+import com.example.crud.global.security.TokenService;
+import com.example.crud.global.security.Tokens;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -11,12 +12,12 @@ public class UserService {
 
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
-	private final JwtProvider jwtProvider;
+	private final TokenService tokenService;
 
-	public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtProvider jwtProvider) {
+	public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder, TokenService tokenService) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
-		this.jwtProvider = jwtProvider;
+		this.tokenService = tokenService;
 	}
 
 	@Transactional
@@ -33,11 +34,19 @@ public class UserService {
 	}
 
 	@Transactional(readOnly = true)
-	public LoginResponse login(LoginRequest request) {
+	public Tokens login(LoginRequest request) {
 		User user = userRepository.findByUsername(request.username())
 				.filter(found -> passwordEncoder.matches(request.password(), found.getPassword()))
 				.orElseThrow(InvalidLoginException::new);
-		return new LoginResponse(jwtProvider.createToken(user.getId()));
+		return tokenService.issue(user.getId());
+	}
+
+	public Tokens refresh(String refreshToken) {
+		return tokenService.refresh(refreshToken);
+	}
+
+	public void logout(String refreshToken) {
+		tokenService.revoke(refreshToken);
 	}
 
 	@Transactional(readOnly = true)
