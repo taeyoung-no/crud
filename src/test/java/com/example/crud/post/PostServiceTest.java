@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 @ExtendWith(MockitoExtension.class)
 class PostServiceTest {
@@ -31,6 +32,9 @@ class PostServiceTest {
 
 	@Mock
 	private UserRepository userRepository;
+
+	@Mock
+	private PostLikeRepository postLikeRepository;
 
 	@Mock
 	private ImageStorage imageStorage;
@@ -82,12 +86,14 @@ class PostServiceTest {
 	void getPost() {
 		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author, List.of("key1"))));
 		given(imageStorage.getUrl("key1")).willReturn("url1");
+		given(postLikeRepository.countByPostId(any())).willReturn(3L);
 
 		PostResponse response = postService.getPost(1L);
 
 		assertThat(response.title()).isEqualTo("title");
 		assertThat(response.author()).isEqualTo(new UserResponse(1L, "username"));
 		assertThat(response.imageUrls()).containsExactly("url1");
+		assertThat(response.likeCount()).isEqualTo(3L);
 	}
 
 	@Test
@@ -107,6 +113,58 @@ class PostServiceTest {
 		List<PostResponse> responses = postService.getPosts();
 
 		assertThat(responses).extracting(PostResponse::title).containsExactly("title2", "title1");
+	}
+
+	@Test
+	@DisplayName("좋아요 성공")
+	void like() {
+		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author, List.of())));
+		given(userRepository.findById(1L)).willReturn(Optional.of(author));
+
+		postService.like(1L, 1L);
+
+		verify(postLikeRepository).save(any(PostLike.class));
+	}
+
+	@Test
+	@DisplayName("좋아요 중복")
+	void likeTwice() {
+		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author, List.of())));
+		given(userRepository.findById(1L)).willReturn(Optional.of(author));
+		given(postLikeRepository.existsByPostIdAndUserId(1L, 1L)).willReturn(true);
+
+		assertThatThrownBy(() -> postService.like(1L, 1L))
+				.isInstanceOf(AlreadyLikedException.class);
+		verify(postLikeRepository, never()).save(any());
+	}
+
+	@Test
+	@DisplayName("좋아요 중복 (unique 제약 위반)")
+	void likeConcurrently() {
+		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author, List.of())));
+		given(userRepository.findById(1L)).willReturn(Optional.of(author));
+		given(postLikeRepository.save(any())).willThrow(new DataIntegrityViolationException("unique"));
+
+		assertThatThrownBy(() -> postService.like(1L, 1L))
+				.isInstanceOf(AlreadyLikedException.class);
+	}
+
+	@Test
+	@DisplayName("좋아요 실패 (게시글 없음)")
+	void likeUnknownPost() {
+		assertThatThrownBy(() -> postService.like(1L, 1L))
+				.isInstanceOf(PostNotFoundException.class);
+		verify(postLikeRepository, never()).save(any());
+	}
+
+	@Test
+	@DisplayName("좋아요 실패 (회원 없음)")
+	void likeWithUnknownUser() {
+		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author, List.of())));
+
+		assertThatThrownBy(() -> postService.like(1L, 1L))
+				.isInstanceOf(UserNotFoundException.class);
+		verify(postLikeRepository, never()).save(any());
 	}
 
 	private static List<String> imageKeysOf(Post post) {

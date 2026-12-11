@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -30,7 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class PostControllerTest {
 
 	private static final PostResponse RESPONSE = new PostResponse(1L, "title", "content",
-			new UserResponse(1L, "username"), LocalDateTime.of(2026, 12, 11, 12, 0), List.of("url1", "url2"));
+			new UserResponse(1L, "username"), LocalDateTime.of(2026, 12, 11, 12, 0), List.of("url1", "url2"), 3L);
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -63,7 +64,8 @@ class PostControllerTest {
 				.andExpect(jsonPath("$.author.username").value("username"))
 				.andExpect(jsonPath("$.createdAt").value("2026-12-11T12:00:00"))
 				.andExpect(jsonPath("$.imageUrls[0]").value("url1"))
-				.andExpect(jsonPath("$.imageUrls[1]").value("url2"));
+				.andExpect(jsonPath("$.imageUrls[1]").value("url2"))
+				.andExpect(jsonPath("$.likeCount").value(3));
 	}
 
 	@Test
@@ -124,6 +126,37 @@ class PostControllerTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].id").value(1))
 				.andExpect(jsonPath("$[0].title").value("title"));
+	}
+
+	@Test
+	@DisplayName("좋아요 성공")
+	void like() throws Exception {
+		loginAs(1L);
+
+		mockMvc.perform(post("/api/posts/2/likes"))
+				.andExpect(status().isOk());
+
+		verify(postService).like(1L, 2L);
+	}
+
+	@Test
+	@DisplayName("좋아요 중복 409")
+	void likeTwice() throws Exception {
+		loginAs(1L);
+		willThrow(new AlreadyLikedException()).given(postService).like(1L, 2L);
+
+		mockMvc.perform(post("/api/posts/2/likes"))
+				.andExpect(status().isConflict());
+	}
+
+	@Test
+	@DisplayName("좋아요 실패 404 (게시글 없음)")
+	void likeUnknownPost() throws Exception {
+		loginAs(1L);
+		willThrow(new PostNotFoundException()).given(postService).like(1L, 2L);
+
+		mockMvc.perform(post("/api/posts/2/likes"))
+				.andExpect(status().isNotFound());
 	}
 
 	private void loginAs(Long userId) {

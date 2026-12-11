@@ -120,6 +120,13 @@ class SecurityConfigTest {
 	}
 
 	@Test
+	@DisplayName("좋아요는 토큰 필요")
+	void likeRequiresToken() throws Exception {
+		mockMvc.perform(post("/api/posts/1/likes"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	@DisplayName("업로드 주소 발급은 토큰 필요")
 	void uploadUrlRequiresToken() throws Exception {
 		mockMvc.perform(post("/api/images/upload-url")
