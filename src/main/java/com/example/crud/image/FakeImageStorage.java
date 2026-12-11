@@ -1,0 +1,20 @@
+package com.example.crud.image;
+
+import org.springframework.stereotype.Component;
+
+@Component
+public class FakeImageStorage implements ImageStorage {
+
+	private static final String BASE_URL = "https://fake-bucket.local/";
+
+	@Override
+	public String createUploadUrl(String key, String contentType) {
+		return BASE_URL + key + "?signature=fake";
+	}
+
+	@Override
+	public String getUrl(String key) {
+		return BASE_URL + key;
+	}
+
+}
