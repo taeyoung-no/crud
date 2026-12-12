@@ -56,6 +56,13 @@ public class PostService {
 				nextCursor, hasNext);
 	}
 
+	@Transactional(readOnly = true)
+	public List<PostResponse> getPopularPosts() {
+		return postRepository.findTop20ByOrderByLikeCountDescIdDesc().stream()
+				.map(this::toResponse)
+				.toList();
+	}
+
 	@Transactional
 	public void like(Long userId, Long postId) {
 		Post post = postRepository.findById(postId)

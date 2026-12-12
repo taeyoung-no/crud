@@ -8,4 +8,6 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
 	List<Post> findByIdLessThanOrderByIdDesc(Long id, Limit limit);
 
+	List<Post> findTop20ByOrderByLikeCountDescIdDesc();
+
 }

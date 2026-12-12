@@ -4,6 +4,7 @@ import com.example.crud.global.page.CursorResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -33,6 +34,11 @@ public class PostController {
 			@RequestParam(required = false) Long cursor,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
 		return postService.getPosts(cursor, size);
+	}
+
+	@GetMapping("/popular")
+	public List<PostResponse> getPopularPosts() {
+		return postService.getPopularPosts();
 	}
 
 	@PostMapping("/{postId}/likes")
