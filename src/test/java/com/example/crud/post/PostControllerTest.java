@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.example.crud.global.page.PageResponse;
+import com.example.crud.global.page.CursorResponse;
 import com.example.crud.user.UserResponse;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -120,42 +120,42 @@ class PostControllerTest {
 	}
 
 	@Test
-	@DisplayName("게시글 목록 조회")
+	@DisplayName("게시글 목록 조회 (첫 페이지)")
 	void getPosts() throws Exception {
-		given(postService.getPosts(0, 20)).willReturn(new PageResponse<>(List.of(RESPONSE), 0, 20, 1, 1));
+		given(postService.getPosts(null, 20)).willReturn(new CursorResponse<>(List.of(RESPONSE), 1L, true));
 
 		mockMvc.perform(get("/api/posts"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content[0].id").value(1))
 				.andExpect(jsonPath("$.content[0].title").value("title"))
-				.andExpect(jsonPath("$.page").value(0))
-				.andExpect(jsonPath("$.size").value(20))
-				.andExpect(jsonPath("$.totalElements").value(1))
-				.andExpect(jsonPath("$.totalPages").value(1));
+				.andExpect(jsonPath("$.nextCursor").value(1))
+				.andExpect(jsonPath("$.hasNext").value(true));
 	}
 
 	@Test
-	@DisplayName("게시글 목록 페이지 지정")
-	void getPostsWithPage() throws Exception {
-		given(postService.getPosts(2, 10)).willReturn(new PageResponse<>(List.of(), 2, 10, 0, 0));
+	@DisplayName("게시글 목록 조회 (마지막 페이지)")
+	void getPostsWithCursor() throws Exception {
+		given(postService.getPosts(10L, 5)).willReturn(new CursorResponse<>(List.of(), null, false));
 
-		mockMvc.perform(get("/api/posts").param("page", "2").param("size", "10"))
-				.andExpect(status().isOk());
+		mockMvc.perform(get("/api/posts").param("cursor", "10").param("size", "5"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.nextCursor").isEmpty())
+				.andExpect(jsonPath("$.hasNext").value(false));
 
-		verify(postService).getPosts(2, 10);
+		verify(postService).getPosts(10L, 5);
 	}
 
 	@Test
-	@DisplayName("게시글 목록 페이지 형식 오류 400")
-	void getPostsWithInvalidPage() throws Exception {
-		mockMvc.perform(get("/api/posts").param("page", "-1"))
+	@DisplayName("게시글 목록 파라미터 형식 오류 400")
+	void getPostsWithInvalidParam() throws Exception {
+		mockMvc.perform(get("/api/posts").param("cursor", "abc"))
 				.andExpect(status().isBadRequest());
 		mockMvc.perform(get("/api/posts").param("size", "0"))
 				.andExpect(status().isBadRequest());
 		mockMvc.perform(get("/api/posts").param("size", "101"))
 				.andExpect(status().isBadRequest());
 
-		verify(postService, never()).getPosts(anyInt(), anyInt());
+		verify(postService, never()).getPosts(any(), anyInt());
 	}
 
 	@Test

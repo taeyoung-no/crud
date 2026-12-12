@@ -9,7 +9,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-import com.example.crud.global.page.PageResponse;
+import com.example.crud.global.page.CursorResponse;
 import com.example.crud.image.ImageStorage;
 import com.example.crud.user.User;
 import com.example.crud.user.UserNotFoundException;
@@ -24,8 +24,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.PageImpl;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Limit;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class PostServiceTest {
@@ -107,19 +107,31 @@ class PostServiceTest {
 	}
 
 	@Test
-	@DisplayName("게시글 목록 조회")
+	@DisplayName("게시글 목록 첫 페이지 (다음 페이지 있음)")
 	void getPosts() {
-		given(postRepository.findAllByOrderByIdDesc(PageRequest.of(1, 2))).willReturn(new PageImpl<>(List.of(
-				new Post("title2", "content2", author, List.of()),
-				new Post("title1", "content1", author, List.of())), PageRequest.of(1, 2), 4));
+		given(postRepository.findByIdLessThanOrderByIdDesc(Long.MAX_VALUE, Limit.of(3)))
+				.willReturn(List.of(postWithId(5L), postWithId(4L), postWithId(3L)));
+		given(postLikeRepository.countByPostIds(List.of(5L, 4L))).willReturn(List.of(new PostLikeCount(5L, 2L)));
 
-		PageResponse<PostResponse> response = postService.getPosts(1, 2);
+		CursorResponse<PostResponse> response = postService.getPosts(null, 2);
 
-		assertThat(response.content()).extracting(PostResponse::title).containsExactly("title2", "title1");
-		assertThat(response.page()).isEqualTo(1);
-		assertThat(response.size()).isEqualTo(2);
-		assertThat(response.totalElements()).isEqualTo(4);
-		assertThat(response.totalPages()).isEqualTo(2);
+		assertThat(response.content()).extracting(PostResponse::id).containsExactly(5L, 4L);
+		assertThat(response.content()).extracting(PostResponse::likeCount).containsExactly(2L, 0L);
+		assertThat(response.nextCursor()).isEqualTo(4L);
+		assertThat(response.hasNext()).isTrue();
+	}
+
+	@Test
+	@DisplayName("게시글 목록 마지막 페이지 (다음 페이지 없음)")
+	void getPostsLastPage() {
+		given(postRepository.findByIdLessThanOrderByIdDesc(3L, Limit.of(3)))
+				.willReturn(List.of(postWithId(2L), postWithId(1L)));
+
+		CursorResponse<PostResponse> response = postService.getPosts(3L, 2);
+
+		assertThat(response.content()).extracting(PostResponse::id).containsExactly(2L, 1L);
+		assertThat(response.nextCursor()).isNull();
+		assertThat(response.hasNext()).isFalse();
 	}
 
 	@Test
@@ -172,6 +184,12 @@ class PostServiceTest {
 		assertThatThrownBy(() -> postService.like(1L, 1L))
 				.isInstanceOf(UserNotFoundException.class);
 		verify(postLikeRepository, never()).save(any());
+	}
+
+	private Post postWithId(Long id) {
+		Post post = new Post("title" + id, "content" + id, author, List.of());
+		ReflectionTestUtils.setField(post, "id", id);
+		return post;
 	}
 
 	private static List<String> imageKeysOf(Post post) {

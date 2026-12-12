@@ -13,8 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Limit;
 
 @DataJpaTest
 class PostRepositoryTest {
@@ -55,19 +54,17 @@ class PostRepositoryTest {
 	}
 
 	@Test
-	@DisplayName("목록 최신순 정렬")
-	void findAllByOrderByIdDesc() {
+	@DisplayName("커서 페이지네이션과 최신순 정렬")
+	void findByIdLessThanOrderByIdDesc() {
 		postRepository.save(new Post("title1", "content1", author, List.of()));
 		postRepository.save(new Post("title2", "content2", author, List.of()));
-		postRepository.save(new Post("title3", "content3", author, List.of()));
+		Post third = postRepository.save(new Post("title3", "content3", author, List.of()));
 
-		Page<Post> firstPage = postRepository.findAllByOrderByIdDesc(PageRequest.of(0, 2));
-		Page<Post> secondPage = postRepository.findAllByOrderByIdDesc(PageRequest.of(1, 2));
+		List<Post> firstPage = postRepository.findByIdLessThanOrderByIdDesc(Long.MAX_VALUE, Limit.of(2));
+		List<Post> nextPage = postRepository.findByIdLessThanOrderByIdDesc(third.getId(), Limit.of(2));
 
-		assertThat(firstPage.getContent()).extracting(Post::getTitle).containsExactly("title3", "title2");
-		assertThat(secondPage.getContent()).extracting(Post::getTitle).containsExactly("title1");
-		assertThat(firstPage.getTotalElements()).isEqualTo(3);
-		assertThat(firstPage.getTotalPages()).isEqualTo(2);
+		assertThat(firstPage).extracting(Post::getTitle).containsExactly("title3", "title2");
+		assertThat(nextPage).extracting(Post::getTitle).containsExactly("title2", "title1");
 	}
 
 }
