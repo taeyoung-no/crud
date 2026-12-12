@@ -15,12 +15,15 @@ import com.example.crud.user.User;
 import com.example.crud.user.UserNotFoundException;
 import com.example.crud.user.UserRepository;
 import com.example.crud.user.UserResponse;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -42,10 +45,18 @@ class PostServiceTest {
 	@Mock
 	private ImageStorage imageStorage;
 
-	@InjectMocks
+	private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 12, 12, 0);
+	private static final Clock CLOCK = Clock.fixed(NOW.atZone(ZoneId.systemDefault()).toInstant(),
+			ZoneId.systemDefault());
+
 	private PostService postService;
 
 	private final User author = new User(1L, "username", "encoded");
+
+	@BeforeEach
+	void setUp() {
+		postService = new PostService(postRepository, userRepository, postLikeRepository, imageStorage, CLOCK);
+	}
 
 	@Test
 	@DisplayName("게시글 작성 성공")
@@ -137,7 +148,7 @@ class PostServiceTest {
 	@Test
 	@DisplayName("인기순 조회")
 	void getPopularPosts() {
-		given(postRepository.findTop20ByOrderByLikeCountDescIdDesc())
+		given(postRepository.findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc(NOW.minusDays(7)))
 				.willReturn(List.of(postWithId(3L, 10L), postWithId(7L, 5L), postWithId(9L)));
 
 		List<PostResponse> response = postService.getPopularPosts();

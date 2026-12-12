@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.example.crud.user.User;
 import com.example.crud.user.UserRepository;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -70,7 +71,12 @@ class PostRepositoryTest {
 
 	@Test
 	@DisplayName("인기순 정렬")
-	void findTop20ByOrderByLikeCountDescIdDesc() {
+	void findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc() {
+		LocalDateTime since = LocalDateTime.now().minusDays(7);
+		Post oldPopular = new Post("oldPopular", "content", author, List.of());
+		ReflectionTestUtils.setField(oldPopular, "likeCount", 100L);
+		ReflectionTestUtils.setField(oldPopular, "createdAt", since.minusDays(1));
+		postRepository.save(oldPopular);
 		Post twoLikes = new Post("twoLikes", "content", author, List.of());
 		ReflectionTestUtils.setField(twoLikes, "likeCount", 2L);
 		postRepository.save(twoLikes);
@@ -81,11 +87,11 @@ class PostRepositoryTest {
 			postRepository.save(new Post("title" + i, "content" + i, author, List.of()));
 		}
 
-		List<Post> popular = postRepository.findTop20ByOrderByLikeCountDescIdDesc();
+		List<Post> popular = postRepository.findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc(since);
 
 		assertThat(popular).hasSize(20);
 		assertThat(popular).extracting(Post::getTitle).startsWith("twoLikes", "oneLike", "title20", "title19");
-		assertThat(popular).extracting(Post::getTitle).doesNotContain("title1", "title2");
+		assertThat(popular).extracting(Post::getTitle).doesNotContain("oldPopular", "title1", "title2");
 	}
 
 	@Test
