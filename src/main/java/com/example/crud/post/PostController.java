@@ -1,6 +1,6 @@
 package com.example.crud.post;
 
-import com.example.crud.global.page.PageResponse;
+import com.example.crud.global.page.CursorResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -29,10 +29,10 @@ public class PostController {
 	}
 
 	@GetMapping
-	public PageResponse<PostResponse> getPosts(
-			@RequestParam(defaultValue = "0") @Min(0) int page,
+	public CursorResponse<PostResponse> getPosts(
+			@RequestParam(required = false) Long cursor,
 			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-		return postService.getPosts(page, size);
+		return postService.getPosts(cursor, size);
 	}
 
 	@PostMapping("/{postId}/likes")

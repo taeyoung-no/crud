@@ -1,6 +1,6 @@
 package com.example.crud.post;
 
-import com.example.crud.global.page.PageResponse;
+import com.example.crud.global.page.CursorResponse;
 import com.example.crud.image.ImageStorage;
 import com.example.crud.user.User;
 import com.example.crud.user.UserNotFoundException;
@@ -10,8 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,12 +47,22 @@ public class PostService {
 	}
 
 	@Transactional(readOnly = true)
-	public PageResponse<PostResponse> getPosts(int page, int size) {
-		Page<Post> posts = postRepository.findAllByOrderByIdDesc(PageRequest.of(page, size));
-		List<Long> postIds = posts.map(Post::getId).getContent();
-		Map<Long, Long> likeCounts = postLikeRepository.countByPostIds(postIds).stream()
+	public CursorResponse<PostResponse> getPosts(Long cursor, int size) {
+		List<Post> posts = postRepository.findByIdLessThanOrderByIdDesc(
+				cursor == null ? Long.MAX_VALUE : cursor, Limit.of(size + 1));
+		boolean hasNext = posts.size() > size;
+		List<Post> content = hasNext ? posts.subList(0, size) : posts;
+		Map<Long, Long> likeCounts = countLikes(content);
+		Long nextCursor = hasNext ? content.getLast().getId() : null;
+		return new CursorResponse<>(
+				content.stream().map(post -> toResponse(post, likeCounts.getOrDefault(post.getId(), 0L))).toList(),
+				nextCursor, hasNext);
+	}
+
+	private Map<Long, Long> countLikes(List<Post> posts) {
+		List<Long> postIds = posts.stream().map(Post::getId).toList();
+		return postLikeRepository.countByPostIds(postIds).stream()
 				.collect(Collectors.toMap(PostLikeCount::postId, PostLikeCount::count));
-		return PageResponse.of(posts, post -> toResponse(post, likeCounts.getOrDefault(post.getId(), 0L)));
 	}
 
 	@Transactional
