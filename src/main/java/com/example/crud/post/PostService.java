@@ -1,5 +1,6 @@
 package com.example.crud.post;
 
+import com.example.crud.global.page.PageResponse;
 import com.example.crud.image.ImageStorage;
 import com.example.crud.user.User;
 import com.example.crud.user.UserNotFoundException;
@@ -7,6 +8,7 @@ import com.example.crud.user.UserRepository;
 import com.example.crud.user.UserResponse;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,10 +45,8 @@ public class PostService {
 	}
 
 	@Transactional(readOnly = true)
-	public List<PostResponse> getPosts() {
-		return postRepository.findAllByOrderByIdDesc().stream()
-				.map(this::toResponse)
-				.toList();
+	public PageResponse<PostResponse> getPosts(int page, int size) {
+		return PageResponse.of(postRepository.findAllByOrderByIdDesc(PageRequest.of(page, size)), this::toResponse);
 	}
 
 	@Transactional

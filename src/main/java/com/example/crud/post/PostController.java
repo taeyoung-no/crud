@@ -1,13 +1,16 @@
 package com.example.crud.post;
 
+import com.example.crud.global.page.PageResponse;
 import jakarta.validation.Valid;
-import java.util.List;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -26,8 +29,10 @@ public class PostController {
 	}
 
 	@GetMapping
-	public List<PostResponse> getPosts() {
-		return postService.getPosts();
+	public PageResponse<PostResponse> getPosts(
+			@RequestParam(defaultValue = "0") @Min(0) int page,
+			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+		return postService.getPosts(page, size);
 	}
 
 	@PostMapping("/{postId}/likes")
