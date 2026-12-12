@@ -159,6 +159,17 @@ class PostControllerTest {
 	}
 
 	@Test
+	@DisplayName("인기순 조회")
+	void getPopularPosts() throws Exception {
+		given(postService.getPopularPosts()).willReturn(List.of(RESPONSE));
+
+		mockMvc.perform(get("/api/posts/popular"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].id").value(1))
+				.andExpect(jsonPath("$[0].likeCount").value(3));
+	}
+
+	@Test
 	@DisplayName("좋아요 성공")
 	void like() throws Exception {
 		loginAs(1L);

@@ -67,4 +67,25 @@ class PostRepositoryTest {
 		assertThat(nextPage).extracting(Post::getTitle).containsExactly("title2", "title1");
 	}
 
+	@Test
+	@DisplayName("인기순 정렬")
+	void findTop20ByOrderByLikeCountDescIdDesc() {
+		Post twoLikes = new Post("twoLikes", "content", author, List.of());
+		twoLikes.increaseLikeCount();
+		twoLikes.increaseLikeCount();
+		postRepository.save(twoLikes);
+		Post oneLike = new Post("oneLike", "content", author, List.of());
+		oneLike.increaseLikeCount();
+		postRepository.save(oneLike);
+		for (int i = 1; i <= 20; i++) {
+			postRepository.save(new Post("title" + i, "content" + i, author, List.of()));
+		}
+
+		List<Post> popular = postRepository.findTop20ByOrderByLikeCountDescIdDesc();
+
+		assertThat(popular).hasSize(20);
+		assertThat(popular).extracting(Post::getTitle).startsWith("twoLikes", "oneLike", "title20", "title19");
+		assertThat(popular).extracting(Post::getTitle).doesNotContain("title1", "title2");
+	}
+
 }

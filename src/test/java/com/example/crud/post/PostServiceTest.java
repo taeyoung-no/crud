@@ -87,9 +87,10 @@ class PostServiceTest {
 	@Test
 	@DisplayName("게시글 조회 성공")
 	void getPost() {
-		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author, List.of("key1"))));
+		Post post = new Post("title", "content", author, List.of("key1"));
+		ReflectionTestUtils.setField(post, "likeCount", 3L);
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 		given(imageStorage.getUrl("key1")).willReturn("url1");
-		given(postLikeRepository.countByPostId(any())).willReturn(3L);
 
 		PostResponse response = postService.getPost(1L);
 
@@ -110,8 +111,7 @@ class PostServiceTest {
 	@DisplayName("게시글 목록 첫 페이지 (다음 페이지 있음)")
 	void getPosts() {
 		given(postRepository.findByIdLessThanOrderByIdDesc(Long.MAX_VALUE, Limit.of(3)))
-				.willReturn(List.of(postWithId(5L), postWithId(4L), postWithId(3L)));
-		given(postLikeRepository.countByPostIds(List.of(5L, 4L))).willReturn(List.of(new PostLikeCount(5L, 2L)));
+				.willReturn(List.of(postWithId(5L, 2L), postWithId(4L), postWithId(3L)));
 
 		CursorResponse<PostResponse> response = postService.getPosts(null, 2);
 
@@ -135,37 +135,55 @@ class PostServiceTest {
 	}
 
 	@Test
+	@DisplayName("인기순 조회")
+	void getPopularPosts() {
+		given(postRepository.findTop20ByOrderByLikeCountDescIdDesc())
+				.willReturn(List.of(postWithId(3L, 10L), postWithId(7L, 5L), postWithId(9L)));
+
+		List<PostResponse> response = postService.getPopularPosts();
+
+		assertThat(response).extracting(PostResponse::id).containsExactly(3L, 7L, 9L);
+		assertThat(response).extracting(PostResponse::likeCount).containsExactly(10L, 5L, 0L);
+	}
+
+	@Test
 	@DisplayName("좋아요 성공")
 	void like() {
-		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author, List.of())));
+		Post post = new Post("title", "content", author, List.of());
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 		given(userRepository.findById(1L)).willReturn(Optional.of(author));
 
 		postService.like(1L, 1L);
 
 		verify(postLikeRepository).save(any(PostLike.class));
+		assertThat(post.getLikeCount()).isEqualTo(1L);
 	}
 
 	@Test
 	@DisplayName("좋아요 중복")
 	void likeTwice() {
-		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author, List.of())));
+		Post post = new Post("title", "content", author, List.of());
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 		given(userRepository.findById(1L)).willReturn(Optional.of(author));
 		given(postLikeRepository.existsByPostIdAndUserId(1L, 1L)).willReturn(true);
 
 		assertThatThrownBy(() -> postService.like(1L, 1L))
 				.isInstanceOf(AlreadyLikedException.class);
 		verify(postLikeRepository, never()).save(any());
+		assertThat(post.getLikeCount()).isZero();
 	}
 
 	@Test
 	@DisplayName("좋아요 중복 (unique 제약 위반)")
 	void likeConcurrently() {
-		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author, List.of())));
+		Post post = new Post("title", "content", author, List.of());
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 		given(userRepository.findById(1L)).willReturn(Optional.of(author));
 		given(postLikeRepository.save(any())).willThrow(new DataIntegrityViolationException("unique"));
 
 		assertThatThrownBy(() -> postService.like(1L, 1L))
 				.isInstanceOf(AlreadyLikedException.class);
+		assertThat(post.getLikeCount()).isZero();
 	}
 
 	@Test
@@ -187,8 +205,13 @@ class PostServiceTest {
 	}
 
 	private Post postWithId(Long id) {
+		return postWithId(id, 0L);
+	}
+
+	private Post postWithId(Long id, long likeCount) {
 		Post post = new Post("title" + id, "content" + id, author, List.of());
 		ReflectionTestUtils.setField(post, "id", id);
+		ReflectionTestUtils.setField(post, "likeCount", likeCount);
 		return post;
 	}
 

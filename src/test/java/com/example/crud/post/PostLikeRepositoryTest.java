@@ -53,17 +53,4 @@ class PostLikeRepositoryTest {
 		assertThat(postLikeRepository.existsByPostIdAndUserId(post.getId(), other.getId())).isFalse();
 	}
 
-	@Test
-	@DisplayName("게시글별 좋아요 수")
-	void countByPostId() {
-		User other = userRepository.save(new User("username2", "qwer1234"));
-		Post otherPost = postRepository.save(new Post("title2", "content2", user, List.of()));
-		postLikeRepository.save(new PostLike(post, user));
-		postLikeRepository.save(new PostLike(post, other));
-		postLikeRepository.save(new PostLike(otherPost, user));
-
-		assertThat(postLikeRepository.countByPostId(post.getId())).isEqualTo(2);
-		assertThat(postLikeRepository.countByPostId(otherPost.getId())).isEqualTo(1);
-	}
-
 }
