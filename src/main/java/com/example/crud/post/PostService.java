@@ -7,7 +7,10 @@ import com.example.crud.user.UserNotFoundException;
 import com.example.crud.user.UserRepository;
 import com.example.crud.user.UserResponse;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,19 +37,23 @@ public class PostService {
 				.orElseThrow(UserNotFoundException::new);
 		List<String> imageKeys = request.imageKeys() == null ? List.of() : request.imageKeys();
 		Post post = postRepository.save(new Post(request.title(), request.content(), author, imageKeys));
-		return toResponse(post);
+		return toResponse(post, postLikeRepository.countByPostId(post.getId()));
 	}
 
 	@Transactional(readOnly = true)
 	public PostResponse getPost(Long postId) {
 		return postRepository.findById(postId)
-				.map(this::toResponse)
+				.map(post -> toResponse(post, postLikeRepository.countByPostId(post.getId())))
 				.orElseThrow(PostNotFoundException::new);
 	}
 
 	@Transactional(readOnly = true)
 	public PageResponse<PostResponse> getPosts(int page, int size) {
-		return PageResponse.of(postRepository.findAllByOrderByIdDesc(PageRequest.of(page, size)), this::toResponse);
+		Page<Post> posts = postRepository.findAllByOrderByIdDesc(PageRequest.of(page, size));
+		List<Long> postIds = posts.map(Post::getId).getContent();
+		Map<Long, Long> likeCounts = postLikeRepository.countByPostIds(postIds).stream()
+				.collect(Collectors.toMap(PostLikeCount::postId, PostLikeCount::count));
+		return PageResponse.of(posts, post -> toResponse(post, likeCounts.getOrDefault(post.getId(), 0L)));
 	}
 
 	@Transactional
@@ -65,13 +72,13 @@ public class PostService {
 		}
 	}
 
-	private PostResponse toResponse(Post post) {
+	private PostResponse toResponse(Post post, long likeCount) {
 		List<String> imageUrls = post.getImages().stream()
 				.map(image -> imageStorage.getUrl(image.getImageKey()))
 				.toList();
 		return new PostResponse(post.getId(), post.getTitle(), post.getContent(),
 				UserResponse.from(post.getAuthor()), post.getCreatedAt(), imageUrls,
-				postLikeRepository.countByPostId(post.getId()));
+				likeCount);
 	}
 
 }
