@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.example.crud.global.page.PageResponse;
 import com.example.crud.image.ImageStorage;
 import com.example.crud.user.User;
 import com.example.crud.user.UserNotFoundException;
@@ -23,6 +24,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 @ExtendWith(MockitoExtension.class)
 class PostServiceTest {
@@ -106,13 +109,17 @@ class PostServiceTest {
 	@Test
 	@DisplayName("게시글 목록 조회")
 	void getPosts() {
-		given(postRepository.findAllByOrderByIdDesc()).willReturn(List.of(
+		given(postRepository.findAllByOrderByIdDesc(PageRequest.of(1, 2))).willReturn(new PageImpl<>(List.of(
 				new Post("title2", "content2", author, List.of()),
-				new Post("title1", "content1", author, List.of())));
+				new Post("title1", "content1", author, List.of())), PageRequest.of(1, 2), 4));
 
-		List<PostResponse> responses = postService.getPosts();
+		PageResponse<PostResponse> response = postService.getPosts(1, 2);
 
-		assertThat(responses).extracting(PostResponse::title).containsExactly("title2", "title1");
+		assertThat(response.content()).extracting(PostResponse::title).containsExactly("title2", "title1");
+		assertThat(response.page()).isEqualTo(1);
+		assertThat(response.size()).isEqualTo(2);
+		assertThat(response.totalElements()).isEqualTo(4);
+		assertThat(response.totalPages()).isEqualTo(2);
 	}
 
 	@Test

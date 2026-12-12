@@ -1,6 +1,7 @@
 package com.example.crud.post;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.example.crud.global.page.PageResponse;
 import com.example.crud.user.UserResponse;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -120,12 +122,40 @@ class PostControllerTest {
 	@Test
 	@DisplayName("게시글 목록 조회")
 	void getPosts() throws Exception {
-		given(postService.getPosts()).willReturn(List.of(RESPONSE));
+		given(postService.getPosts(0, 20)).willReturn(new PageResponse<>(List.of(RESPONSE), 0, 20, 1, 1));
 
 		mockMvc.perform(get("/api/posts"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].id").value(1))
-				.andExpect(jsonPath("$[0].title").value("title"));
+				.andExpect(jsonPath("$.content[0].id").value(1))
+				.andExpect(jsonPath("$.content[0].title").value("title"))
+				.andExpect(jsonPath("$.page").value(0))
+				.andExpect(jsonPath("$.size").value(20))
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.totalPages").value(1));
+	}
+
+	@Test
+	@DisplayName("게시글 목록 페이지 지정")
+	void getPostsWithPage() throws Exception {
+		given(postService.getPosts(2, 10)).willReturn(new PageResponse<>(List.of(), 2, 10, 0, 0));
+
+		mockMvc.perform(get("/api/posts").param("page", "2").param("size", "10"))
+				.andExpect(status().isOk());
+
+		verify(postService).getPosts(2, 10);
+	}
+
+	@Test
+	@DisplayName("게시글 목록 페이지 형식 오류 400")
+	void getPostsWithInvalidPage() throws Exception {
+		mockMvc.perform(get("/api/posts").param("page", "-1"))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(get("/api/posts").param("size", "0"))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(get("/api/posts").param("size", "101"))
+				.andExpect(status().isBadRequest());
+
+		verify(postService, never()).getPosts(anyInt(), anyInt());
 	}
 
 	@Test

@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 @DataJpaTest
 class PostRepositoryTest {
@@ -57,10 +59,15 @@ class PostRepositoryTest {
 	void findAllByOrderByIdDesc() {
 		postRepository.save(new Post("title1", "content1", author, List.of()));
 		postRepository.save(new Post("title2", "content2", author, List.of()));
+		postRepository.save(new Post("title3", "content3", author, List.of()));
 
-		List<Post> posts = postRepository.findAllByOrderByIdDesc();
+		Page<Post> firstPage = postRepository.findAllByOrderByIdDesc(PageRequest.of(0, 2));
+		Page<Post> secondPage = postRepository.findAllByOrderByIdDesc(PageRequest.of(1, 2));
 
-		assertThat(posts).extracting(Post::getTitle).containsExactly("title2", "title1");
+		assertThat(firstPage.getContent()).extracting(Post::getTitle).containsExactly("title3", "title2");
+		assertThat(secondPage.getContent()).extracting(Post::getTitle).containsExactly("title1");
+		assertThat(firstPage.getTotalElements()).isEqualTo(3);
+		assertThat(firstPage.getTotalPages()).isEqualTo(2);
 	}
 
 }
