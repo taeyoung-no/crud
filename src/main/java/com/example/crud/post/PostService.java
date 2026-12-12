@@ -72,12 +72,12 @@ public class PostService {
 		if (postLikeRepository.existsByPostIdAndUserId(postId, userId)) {
 			throw new AlreadyLikedException();
 		}
+		postRepository.incrementLikeCount(postId);
 		try {
 			postLikeRepository.save(new PostLike(post, user));
 		} catch (DataIntegrityViolationException e) {
 			throw new AlreadyLikedException();
 		}
-		post.increaseLikeCount();
 	}
 
 	private PostResponse toResponse(Post post) {

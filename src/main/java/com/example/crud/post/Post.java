@@ -81,10 +81,6 @@ public class Post {
 		return likeCount;
 	}
 
-	public void increaseLikeCount() {
-		likeCount++;
-	}
-
 	public List<PostImage> getImages() {
 		return images;
 	}

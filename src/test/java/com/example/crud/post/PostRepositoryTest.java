@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @DataJpaTest
 class PostRepositoryTest {
@@ -71,11 +72,10 @@ class PostRepositoryTest {
 	@DisplayName("인기순 정렬")
 	void findTop20ByOrderByLikeCountDescIdDesc() {
 		Post twoLikes = new Post("twoLikes", "content", author, List.of());
-		twoLikes.increaseLikeCount();
-		twoLikes.increaseLikeCount();
+		ReflectionTestUtils.setField(twoLikes, "likeCount", 2L);
 		postRepository.save(twoLikes);
 		Post oneLike = new Post("oneLike", "content", author, List.of());
-		oneLike.increaseLikeCount();
+		ReflectionTestUtils.setField(oneLike, "likeCount", 1L);
 		postRepository.save(oneLike);
 		for (int i = 1; i <= 20; i++) {
 			postRepository.save(new Post("title" + i, "content" + i, author, List.of()));
@@ -86,6 +86,18 @@ class PostRepositoryTest {
 		assertThat(popular).hasSize(20);
 		assertThat(popular).extracting(Post::getTitle).startsWith("twoLikes", "oneLike", "title20", "title19");
 		assertThat(popular).extracting(Post::getTitle).doesNotContain("title1", "title2");
+	}
+
+	@Test
+	@DisplayName("좋아요 수 1씩 증가")
+	void incrementLikeCount() {
+		Post post = postRepository.save(new Post("title", "content", author, List.of()));
+
+		postRepository.incrementLikeCount(post.getId());
+		postRepository.incrementLikeCount(post.getId());
+		entityManager.clear();
+
+		assertThat(postRepository.findById(post.getId()).orElseThrow().getLikeCount()).isEqualTo(2);
 	}
 
 }

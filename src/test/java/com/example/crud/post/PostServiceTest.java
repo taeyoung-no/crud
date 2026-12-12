@@ -155,8 +155,8 @@ class PostServiceTest {
 
 		postService.like(1L, 1L);
 
+		verify(postRepository).incrementLikeCount(1L);
 		verify(postLikeRepository).save(any(PostLike.class));
-		assertThat(post.getLikeCount()).isEqualTo(1L);
 	}
 
 	@Test
@@ -170,7 +170,7 @@ class PostServiceTest {
 		assertThatThrownBy(() -> postService.like(1L, 1L))
 				.isInstanceOf(AlreadyLikedException.class);
 		verify(postLikeRepository, never()).save(any());
-		assertThat(post.getLikeCount()).isZero();
+		verify(postRepository, never()).incrementLikeCount(any());
 	}
 
 	@Test
