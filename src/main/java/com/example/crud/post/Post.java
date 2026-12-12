@@ -34,6 +34,9 @@ public class Post {
 	@Column(nullable = false)
 	private LocalDateTime createdAt;
 
+	@Column(nullable = false)
+	private long likeCount;
+
 	@OneToMany(mappedBy = "post", cascade = CascadeType.ALL)
 	@OrderBy("id")
 	private List<PostImage> images = new ArrayList<>();
@@ -69,6 +72,14 @@ public class Post {
 
 	public LocalDateTime getCreatedAt() {
 		return createdAt;
+	}
+
+	public long getLikeCount() {
+		return likeCount;
+	}
+
+	public void increaseLikeCount() {
+		likeCount++;
 	}
 
 	public List<PostImage> getImages() {

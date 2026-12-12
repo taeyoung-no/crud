@@ -7,8 +7,6 @@ import com.example.crud.user.UserNotFoundException;
 import com.example.crud.user.UserRepository;
 import com.example.crud.user.UserResponse;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
@@ -36,13 +34,13 @@ public class PostService {
 				.orElseThrow(UserNotFoundException::new);
 		List<String> imageKeys = request.imageKeys() == null ? List.of() : request.imageKeys();
 		Post post = postRepository.save(new Post(request.title(), request.content(), author, imageKeys));
-		return toResponse(post, postLikeRepository.countByPostId(post.getId()));
+		return toResponse(post);
 	}
 
 	@Transactional(readOnly = true)
 	public PostResponse getPost(Long postId) {
 		return postRepository.findById(postId)
-				.map(post -> toResponse(post, postLikeRepository.countByPostId(post.getId())))
+				.map(this::toResponse)
 				.orElseThrow(PostNotFoundException::new);
 	}
 
@@ -52,17 +50,10 @@ public class PostService {
 				cursor == null ? Long.MAX_VALUE : cursor, Limit.of(size + 1));
 		boolean hasNext = posts.size() > size;
 		List<Post> content = hasNext ? posts.subList(0, size) : posts;
-		Map<Long, Long> likeCounts = countLikes(content);
 		Long nextCursor = hasNext ? content.getLast().getId() : null;
 		return new CursorResponse<>(
-				content.stream().map(post -> toResponse(post, likeCounts.getOrDefault(post.getId(), 0L))).toList(),
+				content.stream().map(this::toResponse).toList(),
 				nextCursor, hasNext);
-	}
-
-	private Map<Long, Long> countLikes(List<Post> posts) {
-		List<Long> postIds = posts.stream().map(Post::getId).toList();
-		return postLikeRepository.countByPostIds(postIds).stream()
-				.collect(Collectors.toMap(PostLikeCount::postId, PostLikeCount::count));
 	}
 
 	@Transactional
@@ -79,15 +70,16 @@ public class PostService {
 		} catch (DataIntegrityViolationException e) {
 			throw new AlreadyLikedException();
 		}
+		post.increaseLikeCount();
 	}
 
-	private PostResponse toResponse(Post post, long likeCount) {
+	private PostResponse toResponse(Post post) {
 		List<String> imageUrls = post.getImages().stream()
 				.map(image -> imageStorage.getUrl(image.getImageKey()))
 				.toList();
 		return new PostResponse(post.getId(), post.getTitle(), post.getContent(),
 				UserResponse.from(post.getAuthor()), post.getCreatedAt(), imageUrls,
-				likeCount);
+				post.getLikeCount());
 	}
 
 }
