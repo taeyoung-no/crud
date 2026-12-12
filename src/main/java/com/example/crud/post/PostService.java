@@ -6,6 +6,8 @@ import com.example.crud.user.User;
 import com.example.crud.user.UserNotFoundException;
 import com.example.crud.user.UserRepository;
 import com.example.crud.user.UserResponse;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
@@ -19,13 +21,15 @@ public class PostService {
 	private final UserRepository userRepository;
 	private final PostLikeRepository postLikeRepository;
 	private final ImageStorage imageStorage;
+	private final Clock clock;
 
 	public PostService(PostRepository postRepository, UserRepository userRepository,
-			PostLikeRepository postLikeRepository, ImageStorage imageStorage) {
+			PostLikeRepository postLikeRepository, ImageStorage imageStorage, Clock clock) {
 		this.postRepository = postRepository;
 		this.userRepository = userRepository;
 		this.postLikeRepository = postLikeRepository;
 		this.imageStorage = imageStorage;
+		this.clock = clock;
 	}
 
 	@Transactional
@@ -58,7 +62,8 @@ public class PostService {
 
 	@Transactional(readOnly = true)
 	public List<PostResponse> getPopularPosts() {
-		return postRepository.findTop20ByOrderByLikeCountDescIdDesc().stream()
+		LocalDateTime since = LocalDateTime.now(clock).minusDays(7);
+		return postRepository.findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc(since).stream()
 				.map(this::toResponse)
 				.toList();
 	}
