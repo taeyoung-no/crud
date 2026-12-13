@@ -22,14 +22,17 @@ public class PostService {
 	private final PostLikeRepository postLikeRepository;
 	private final ImageStorage imageStorage;
 	private final Clock clock;
+	private final PopularPostCache popularPostCache;
 
 	public PostService(PostRepository postRepository, UserRepository userRepository,
-			PostLikeRepository postLikeRepository, ImageStorage imageStorage, Clock clock) {
+			PostLikeRepository postLikeRepository, ImageStorage imageStorage, Clock clock,
+			PopularPostCache popularPostCache) {
 		this.postRepository = postRepository;
 		this.userRepository = userRepository;
 		this.postLikeRepository = postLikeRepository;
 		this.imageStorage = imageStorage;
 		this.clock = clock;
+		this.popularPostCache = popularPostCache;
 	}
 
 	@Transactional
@@ -60,12 +63,13 @@ public class PostService {
 				nextCursor, hasNext);
 	}
 
-	@Transactional(readOnly = true)
 	public List<PostResponse> getPopularPosts() {
-		LocalDateTime since = LocalDateTime.now(clock).minusDays(7);
-		return postRepository.findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc(since).stream()
-				.map(this::toResponse)
-				.toList();
+		return popularPostCache.getOrLoad(() -> {
+			LocalDateTime since = LocalDateTime.now(clock).minusDays(7);
+			return postRepository.findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc(since).stream()
+					.map(this::toResponse)
+					.toList();
+		});
 	}
 
 	@Transactional
