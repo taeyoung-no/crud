@@ -1,4 +1,6 @@
 package com.example.crud.image;
 
-public record UploadUrlResponse(String key, String uploadUrl) {
+import jakarta.validation.constraints.NotNull;
+
+public record UploadUrlResponse(@NotNull String key, @NotNull String uploadUrl) {
 }

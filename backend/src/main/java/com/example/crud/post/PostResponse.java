@@ -1,15 +1,16 @@
 package com.example.crud.post;
 
 import com.example.crud.user.UserResponse;
+import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.util.List;
 
 public record PostResponse(
-		Long id,
-		String title,
-		String content,
-		UserResponse author,
-		LocalDateTime createdAt,
-		List<String> imageUrls,
-		long likeCount) {
+		@NotNull Long id,
+		@NotNull String title,
+		@NotNull String content,
+		@NotNull UserResponse author,
+		@NotNull LocalDateTime createdAt,
+		@NotNull List<String> imageUrls,
+		@NotNull long likeCount) {
 }

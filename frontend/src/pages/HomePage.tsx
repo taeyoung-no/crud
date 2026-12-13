@@ -1,20 +1,13 @@
 import { useEffect, useState } from "react";
-
-type Post = {
-  id: number;
-  title: string;
-  author: { id: number; username: string };
-  createdAt: string;
-  likeCount: number;
-};
+import type { CursorPosts, PostResponse } from "../api/post";
 
 function HomePage() {
-  const [posts, setPosts] = useState<Post[]>([]);
+  const [posts, setPosts] = useState<PostResponse[]>([]);
 
   useEffect(() => {
     fetch("/api/posts")
       .then((response) => response.json())
-      .then((page) => setPosts(page.content));
+      .then((page: CursorPosts) => setPosts(page.content));
   }, []);
 
   return (
