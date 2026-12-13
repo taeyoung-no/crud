@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import type { PostResponse } from "../api/post";
+import LatestPostList from "../components/LatestPostList";
+import PopularPostList from "../components/PopularPostList";
 
 function PostDetailPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const [post, setPost] = useState<PostResponse>();
 
   useEffect(() => {
     fetch(`/api/posts/${id}`)
       .then((response) => response.json())
       .then(setPost);
+    window.scrollTo(0, 0);
   }, [id]);
 
   if (!post) return null;
@@ -23,6 +27,9 @@ function PostDetailPage() {
         </p>
         <p className="whitespace-pre-wrap break-words text-xl">{post.content}</p>
       </article>
+      <section className="mt-10 pt-5 border-t border-gray-200">
+        {searchParams.get("from") === "popular" ? <PopularPostList /> : <LatestPostList cursor={post.id + 1} />}
+      </section>
     </main>
   );
 }
