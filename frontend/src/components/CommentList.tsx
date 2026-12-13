@@ -1,14 +1,25 @@
 import { useEffect, useState } from "react";
-import type { CommentResponse } from "../api/comment";
+import { errorMessage } from "../api/client";
+import { getComments, type CommentResponse } from "../api/comment";
 
 function CommentList({ postId }: { postId: number }) {
   const [comments, setComments] = useState<CommentResponse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string>();
 
   useEffect(() => {
-    fetch(`/api/posts/${postId}/comments`)
-      .then((response) => response.json())
-      .then(setComments);
+    getComments(postId)
+      .then((data) => {
+        setComments(data);
+        setError(undefined);
+      })
+      .catch((e) => setError(errorMessage(e, "댓글을 불러오지 못했습니다")))
+      .finally(() => setIsLoading(false));
   }, [postId]);
+
+  if (isLoading) return <p className="text-center text-2xl">불러오는 중...</p>;
+  if (error) return <p className="text-center text-2xl">{error}</p>;
+  if (comments.length === 0) return <p className="text-center text-2xl">댓글이 없습니다</p>;
 
   return (
     <div className="space-y-5">

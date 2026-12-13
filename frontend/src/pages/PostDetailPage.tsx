@@ -1,23 +1,41 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import type { PostResponse } from "../api/post";
+import { errorMessage } from "../api/client";
+import { getPost, type PostResponse } from "../api/post";
 import CommentList from "../components/CommentList";
 import LatestPostList from "../components/LatestPostList";
 import PopularPostList from "../components/PopularPostList";
 
 function PostDetailPage() {
-  const { id } = useParams();
+  const { id = "" } = useParams();
   const [searchParams] = useSearchParams();
   const [post, setPost] = useState<PostResponse>();
+  const [error, setError] = useState<string>();
 
   useEffect(() => {
-    fetch(`/api/posts/${id}`)
-      .then((response) => response.json())
-      .then(setPost);
+    getPost(id)
+      .then((data) => {
+        setPost(data);
+        setError(undefined);
+      })
+      .catch((e) => setError(errorMessage(e, "글을 불러오지 못했습니다")));
     window.scrollTo(0, 0);
   }, [id]);
 
-  if (!post) return null;
+  if (error) {
+    return (
+      <main className="max-w-2xl mx-auto w-full flex-1 pb-10">
+        <p className="text-center text-2xl">{error}</p>
+      </main>
+    );
+  }
+  if (!post) {
+    return (
+      <main className="max-w-2xl mx-auto w-full flex-1 pb-10">
+        <p className="text-center text-2xl">불러오는 중...</p>
+      </main>
+    );
+  }
 
   return (
     <main className="max-w-2xl mx-auto w-full flex-1 pb-10">

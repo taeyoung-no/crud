@@ -1,36 +1,44 @@
 import { useEffect, useState } from "react";
-import type { CursorPosts, PostResponse } from "../api/post";
+import { errorMessage } from "../api/client";
+import { getPosts, type PostResponse } from "../api/post";
 import PostItem from "./PostItem";
-
-function fetchPosts(cursor?: number): Promise<CursorPosts> {
-  const query = cursor === undefined ? "" : `?cursor=${cursor}`;
-  return fetch(`/api/posts${query}`).then((response) => response.json());
-}
 
 // TODO: 무한 스크롤 방식으로 바꾸기
 function LatestPostList({ cursor }: { cursor?: number }) {
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [nextCursor, setNextCursor] = useState<number>();
   const [hasNext, setHasNext] = useState(false);
+  const [isFirstLoading, setIsFirstLoading] = useState(true);
+  const [error, setError] = useState<string>();
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    fetchPosts(cursor).then((page) => {
-      setPosts(page.content);
-      setNextCursor(page.nextCursor);
-      setHasNext(page.hasNext);
-    });
+    getPosts(cursor)
+      .then((page) => {
+        setPosts(page.content);
+        setNextCursor(page.nextCursor);
+        setHasNext(page.hasNext);
+        setError(undefined);
+      })
+      .catch((e) => setError(errorMessage(e, "글을 불러오지 못했습니다")))
+      .finally(() => setIsFirstLoading(false));
   }, [cursor]);
 
   const loadMore = () => {
     setIsLoading(true);
-    fetchPosts(nextCursor).then((page) => {
-      setPosts([...posts, ...page.content]);
-      setNextCursor(page.nextCursor);
-      setHasNext(page.hasNext);
-      setIsLoading(false);
-    });
+    getPosts(nextCursor)
+      .then((page) => {
+        setPosts([...posts, ...page.content]);
+        setNextCursor(page.nextCursor);
+        setHasNext(page.hasNext);
+      })
+      .catch((e) => alert(errorMessage(e, "글을 더 불러오지 못했습니다")))
+      .finally(() => setIsLoading(false));
   };
+
+  if (isFirstLoading) return <p className="text-center text-2xl">불러오는 중...</p>;
+  if (error) return <p className="text-center text-2xl">{error}</p>;
+  if (posts.length === 0) return <p className="text-center text-2xl">글이 없습니다</p>;
 
   return (
     <>
