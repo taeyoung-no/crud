@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import type { PostResponse } from "../api/post";
+import CommentList from "../components/CommentList";
 import LatestPostList from "../components/LatestPostList";
 import PopularPostList from "../components/PopularPostList";
 
@@ -27,6 +28,10 @@ function PostDetailPage() {
         </p>
         <p className="whitespace-pre-wrap break-words text-xl">{post.content}</p>
       </article>
+      <section className="mt-10 pt-5 border-t border-gray-200">
+        <h2 className="text-2xl mb-3">댓글</h2>
+        <CommentList postId={post.id} />
+      </section>
       <section className="mt-10 pt-5 border-t border-gray-200">
         {searchParams.get("from") === "popular" ? <PopularPostList /> : <LatestPostList cursor={post.id + 1} />}
       </section>
