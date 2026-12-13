@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(indexes = @Index(name = "idx_post_like_count", columnList = "likeCount"))
+@Table(indexes = @Index(name = "idx_post_created_at", columnList = "createdAt"))
 public class Post {
 
 	@Id
