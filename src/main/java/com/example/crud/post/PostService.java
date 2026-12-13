@@ -65,7 +65,7 @@ public class PostService {
 
 	public List<PostResponse> getPopularPosts() {
 		return popularPostCache.getOrLoad(() -> {
-			LocalDateTime since = LocalDateTime.now(clock).minusDays(7);
+			LocalDateTime since = LocalDateTime.now(clock).minusDays(1);
 			return postRepository.findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc(since).stream()
 					.map(this::toResponse)
 					.toList();
