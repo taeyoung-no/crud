@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,9 @@ class PostServiceTest {
 	@Mock
 	private ImageStorage imageStorage;
 
+	@Mock
+	private PopularPostCache popularPostCache;
+
 	private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 12, 12, 0);
 	private static final Clock CLOCK = Clock.fixed(NOW.atZone(ZoneId.systemDefault()).toInstant(),
 			ZoneId.systemDefault());
@@ -55,7 +59,8 @@ class PostServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		postService = new PostService(postRepository, userRepository, postLikeRepository, imageStorage, CLOCK);
+		postService = new PostService(postRepository, userRepository, postLikeRepository, imageStorage, CLOCK,
+				popularPostCache);
 	}
 
 	@Test
@@ -148,6 +153,10 @@ class PostServiceTest {
 	@Test
 	@DisplayName("인기순 조회")
 	void getPopularPosts() {
+		given(popularPostCache.getOrLoad(any())).willAnswer(invocation -> {
+			Supplier<List<PostResponse>> loader = invocation.getArgument(0);
+			return loader.get();
+		});
 		given(postRepository.findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc(NOW.minusDays(7)))
 				.willReturn(List.of(postWithId(3L, 10L), postWithId(7L, 5L), postWithId(9L)));
 
