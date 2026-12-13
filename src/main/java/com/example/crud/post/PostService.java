@@ -13,6 +13,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class PostService {
@@ -23,16 +24,18 @@ public class PostService {
 	private final ImageStorage imageStorage;
 	private final Clock clock;
 	private final PopularPostCache popularPostCache;
+	private final TransactionTemplate transactionTemplate;
 
 	public PostService(PostRepository postRepository, UserRepository userRepository,
 			PostLikeRepository postLikeRepository, ImageStorage imageStorage, Clock clock,
-			PopularPostCache popularPostCache) {
+			PopularPostCache popularPostCache, TransactionTemplate transactionTemplate) {
 		this.postRepository = postRepository;
 		this.userRepository = userRepository;
 		this.postLikeRepository = postLikeRepository;
 		this.imageStorage = imageStorage;
 		this.clock = clock;
 		this.popularPostCache = popularPostCache;
+		this.transactionTemplate = transactionTemplate;
 	}
 
 	@Transactional
@@ -64,7 +67,11 @@ public class PostService {
 	}
 
 	public List<PostResponse> getPopularPosts() {
-		return popularPostCache.getOrLoad(() -> {
+		return popularPostCache.getOrLoad(this::loadPopularPosts);
+	}
+
+	private List<PostResponse> loadPopularPosts() {
+		return transactionTemplate.execute(status -> {
 			LocalDateTime since = LocalDateTime.now(clock).minusDays(1);
 			return postRepository.findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc(since).stream()
 					.map(this::toResponse)
