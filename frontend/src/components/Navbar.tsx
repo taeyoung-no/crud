@@ -5,7 +5,9 @@ function Navbar() {
     <header className="sticky top-0 bg-white border-b border-gray-200 mb-5">
       <nav className="max-w-2xl mx-auto py-4 flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <a className="text-2xl font-normal cursor-pointer">Feed</a>
+          <Link to="/" className="text-2xl font-normal cursor-pointer">
+            Feed
+          </Link>
           <Link to="/popular" className="cursor-pointer text-xl text-black hover:underline">
             인기글
           </Link>
