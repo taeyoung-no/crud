@@ -30,6 +30,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @ExtendWith(MockitoExtension.class)
 class PostServiceTest {
@@ -49,6 +51,9 @@ class PostServiceTest {
 	@Mock
 	private PopularPostCache popularPostCache;
 
+	@Mock
+	private PlatformTransactionManager transactionManager;
+
 	private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 12, 12, 0);
 	private static final Clock CLOCK = Clock.fixed(NOW.atZone(ZoneId.systemDefault()).toInstant(),
 			ZoneId.systemDefault());
@@ -60,7 +65,7 @@ class PostServiceTest {
 	@BeforeEach
 	void setUp() {
 		postService = new PostService(postRepository, userRepository, postLikeRepository, imageStorage, CLOCK,
-				popularPostCache);
+				popularPostCache, new TransactionTemplate(transactionManager));
 	}
 
 	@Test
@@ -157,7 +162,7 @@ class PostServiceTest {
 			Supplier<List<PostResponse>> loader = invocation.getArgument(0);
 			return loader.get();
 		});
-		given(postRepository.findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc(NOW.minusDays(7)))
+		given(postRepository.findTop20ByCreatedAtGreaterThanEqualOrderByLikeCountDescIdDesc(NOW.minusDays(1)))
 				.willReturn(List.of(postWithId(3L, 10L), postWithId(7L, 5L), postWithId(9L)));
 
 		List<PostResponse> response = postService.getPopularPosts();
