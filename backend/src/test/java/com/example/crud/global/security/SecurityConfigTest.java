@@ -162,6 +162,24 @@ class SecurityConfigTest {
 	}
 
 	@Test
+	@DisplayName("댓글 수정은 토큰 필요")
+	void updateCommentRequiresToken() throws Exception {
+		mockMvc.perform(put("/api/posts/1/comments/1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"content": "comment"}
+								"""))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@DisplayName("댓글 삭제는 토큰 필요")
+	void deleteCommentRequiresToken() throws Exception {
+		mockMvc.perform(delete("/api/posts/1/comments/1"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
 	@DisplayName("좋아요는 토큰 필요")
 	void likeRequiresToken() throws Exception {
 		mockMvc.perform(post("/api/posts/1/likes"))

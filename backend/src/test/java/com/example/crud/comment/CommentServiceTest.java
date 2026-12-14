@@ -24,6 +24,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class CommentServiceTest {
@@ -42,6 +43,7 @@ class CommentServiceTest {
 
 	private final User author = new User(1L, "username", "encoded");
 	private final Post post = new Post("title", "content", author, List.of());
+	private final Comment comment = new Comment(post, author, "comment");
 
 	@Test
 	@DisplayName("댓글 작성 성공")
@@ -94,6 +96,88 @@ class CommentServiceTest {
 		assertThatThrownBy(() -> commentService.getComments(2L))
 				.isInstanceOf(PostNotFoundException.class);
 		verify(commentRepository, never()).findAllByPostIdOrderByIdAsc(anyLong());
+	}
+
+	@Test
+	@DisplayName("댓글 수정 성공")
+	void update() {
+		ReflectionTestUtils.setField(post, "id", 2L);
+		given(commentRepository.findById(3L)).willReturn(Optional.of(comment));
+
+		CommentResponse response = commentService.update(1L, 2L, 3L, new UpdateCommentRequest("new comment"));
+
+		assertThat(response.content()).isEqualTo("new comment");
+		assertThat(comment.getContent()).isEqualTo("new comment");
+	}
+
+	@Test
+	@DisplayName("댓글 수정 실패 (작성자 아님)")
+	void updateByOtherUser() {
+		ReflectionTestUtils.setField(post, "id", 2L);
+		given(commentRepository.findById(3L)).willReturn(Optional.of(comment));
+
+		assertThatThrownBy(() -> commentService.update(9L, 2L, 3L, new UpdateCommentRequest("new comment")))
+				.isInstanceOf(NotCommentAuthorException.class);
+		assertThat(comment.getContent()).isEqualTo("comment");
+	}
+
+	@Test
+	@DisplayName("댓글 수정 실패 (다른 게시글의 댓글)")
+	void updateCommentOfOtherPost() {
+		ReflectionTestUtils.setField(post, "id", 2L);
+		given(commentRepository.findById(3L)).willReturn(Optional.of(comment));
+
+		assertThatThrownBy(() -> commentService.update(1L, 5L, 3L, new UpdateCommentRequest("new comment")))
+				.isInstanceOf(CommentNotFoundException.class);
+		assertThat(comment.getContent()).isEqualTo("comment");
+	}
+
+	@Test
+	@DisplayName("댓글 수정 실패 (댓글 없음)")
+	void updateUnknownComment() {
+		assertThatThrownBy(() -> commentService.update(1L, 2L, 3L, new UpdateCommentRequest("new comment")))
+				.isInstanceOf(CommentNotFoundException.class);
+	}
+
+	@Test
+	@DisplayName("댓글 삭제 성공")
+	void delete() {
+		ReflectionTestUtils.setField(post, "id", 2L);
+		given(commentRepository.findById(3L)).willReturn(Optional.of(comment));
+
+		commentService.delete(1L, 2L, 3L);
+
+		verify(commentRepository).delete(comment);
+	}
+
+	@Test
+	@DisplayName("댓글 삭제 실패 (작성자 아님)")
+	void deleteByOtherUser() {
+		ReflectionTestUtils.setField(post, "id", 2L);
+		given(commentRepository.findById(3L)).willReturn(Optional.of(comment));
+
+		assertThatThrownBy(() -> commentService.delete(9L, 2L, 3L))
+				.isInstanceOf(NotCommentAuthorException.class);
+		verify(commentRepository, never()).delete(any());
+	}
+
+	@Test
+	@DisplayName("댓글 삭제 실패 (다른 게시글의 댓글)")
+	void deleteCommentOfOtherPost() {
+		ReflectionTestUtils.setField(post, "id", 2L);
+		given(commentRepository.findById(3L)).willReturn(Optional.of(comment));
+
+		assertThatThrownBy(() -> commentService.delete(1L, 5L, 3L))
+				.isInstanceOf(CommentNotFoundException.class);
+		verify(commentRepository, never()).delete(any());
+	}
+
+	@Test
+	@DisplayName("댓글 삭제 실패 (댓글 없음)")
+	void deleteUnknownComment() {
+		assertThatThrownBy(() -> commentService.delete(1L, 2L, 3L))
+				.isInstanceOf(CommentNotFoundException.class);
+		verify(commentRepository, never()).delete(any());
 	}
 
 }

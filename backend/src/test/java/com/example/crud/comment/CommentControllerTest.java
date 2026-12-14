@@ -3,10 +3,13 @@ package com.example.crud.comment;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -110,6 +113,98 @@ class CommentControllerTest {
 		given(commentService.getComments(2L)).willThrow(new PostNotFoundException());
 
 		mockMvc.perform(get("/api/posts/2/comments"))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	@DisplayName("댓글 수정 성공")
+	void update() throws Exception {
+		loginAs(1L);
+		given(commentService.update(1L, 2L, 3L, new UpdateCommentRequest("comment"))).willReturn(RESPONSE);
+
+		mockMvc.perform(put("/api/posts/2/comments/3")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"content": "comment"}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(1))
+				.andExpect(jsonPath("$.content").value("comment"));
+	}
+
+	@Test
+	@DisplayName("댓글 수정 형식 오류 400")
+	void updateWithInvalidRequest() throws Exception {
+		loginAs(1L);
+
+		mockMvc.perform(put("/api/posts/2/comments/3")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"content": "   "}
+								"""))
+				.andExpect(status().isBadRequest());
+
+		verify(commentService, never()).update(anyLong(), anyLong(), anyLong(), any());
+	}
+
+	@Test
+	@DisplayName("댓글 수정 실패 403 (작성자 아님)")
+	void updateByOtherUser() throws Exception {
+		loginAs(1L);
+		given(commentService.update(1L, 2L, 3L, new UpdateCommentRequest("comment")))
+				.willThrow(new NotCommentAuthorException());
+
+		mockMvc.perform(put("/api/posts/2/comments/3")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"content": "comment"}
+								"""))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@DisplayName("댓글 수정 실패 404 (댓글 없음)")
+	void updateUnknownComment() throws Exception {
+		loginAs(1L);
+		given(commentService.update(1L, 2L, 3L, new UpdateCommentRequest("comment")))
+				.willThrow(new CommentNotFoundException());
+
+		mockMvc.perform(put("/api/posts/2/comments/3")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"content": "comment"}
+								"""))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	@DisplayName("댓글 삭제 성공")
+	void deleteComment() throws Exception {
+		loginAs(1L);
+
+		mockMvc.perform(delete("/api/posts/2/comments/3"))
+				.andExpect(status().isOk());
+
+		verify(commentService).delete(1L, 2L, 3L);
+	}
+
+	@Test
+	@DisplayName("댓글 삭제 실패 403 (작성자 아님)")
+	void deleteByOtherUser() throws Exception {
+		loginAs(1L);
+		willThrow(new NotCommentAuthorException()).given(commentService).delete(1L, 2L, 3L);
+
+		mockMvc.perform(delete("/api/posts/2/comments/3"))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@DisplayName("댓글 삭제 실패 404 (댓글 없음)")
+	void deleteUnknownComment() throws Exception {
+		loginAs(1L);
+		willThrow(new CommentNotFoundException()).given(commentService).delete(1L, 2L, 3L);
+
+		mockMvc.perform(delete("/api/posts/2/comments/3"))
 				.andExpect(status().isNotFound());
 	}
 
