@@ -24,3 +24,7 @@ export async function createPost(request: CreatePostRequest): Promise<PostRespon
   const response = await apiClient.post<PostResponse>("/posts", request);
   return response.data;
 }
+
+export async function likePost(id: number): Promise<void> {
+  await apiClient.post(`/posts/${id}/likes`);
+}

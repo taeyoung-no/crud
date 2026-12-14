@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
-import { getPost, type PostResponse } from "../api/post";
+import { getPost, likePost, type PostResponse } from "../api/post";
 import CommentList from "../components/CommentList";
 import LatestPostList from "../components/LatestPostList";
 import PopularPostList from "../components/PopularPostList";
+import { useAuthStore } from "../store/authStore";
 
 function PostDetailPage() {
   const { id = "" } = useParams();
   const [searchParams] = useSearchParams();
   const [post, setPost] = useState<PostResponse>();
   const [error, setError] = useState<string>();
+  const [isLiking, setIsLiking] = useState(false);
+  const navigate = useNavigate();
+  const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
     getPost(id)
@@ -21,6 +25,19 @@ function PostDetailPage() {
       .catch((e) => setError(errorMessage(e, "글을 불러오지 못했습니다")));
     window.scrollTo(0, 0);
   }, [id]);
+
+  const handleLike = () => {
+    if (!post) return;
+    if (!user) {
+      navigate("/login");
+      return;
+    }
+    setIsLiking(true);
+    likePost(post.id)
+      .then(() => setPost({ ...post, likeCount: post.likeCount + 1 }))
+      .catch((e) => alert(errorMessage(e, "좋아요 실패")))
+      .finally(() => setIsLiking(false));
+  };
 
   if (error) {
     return (
@@ -45,6 +62,14 @@ function PostDetailPage() {
           {post.author.username} | {new Date(post.createdAt).toLocaleString("ko-KR")}
         </p>
         <p className="whitespace-pre-wrap break-words text-xl">{post.content}</p>
+        <button
+          type="button"
+          onClick={handleLike}
+          disabled={isLiking}
+          className="mt-6 cursor-pointer text-xl text-blue-800 hover:text-black hover:underline disabled:text-black disabled:cursor-default disabled:hover:no-underline"
+        >
+          좋아요 {post.likeCount}
+        </button>
       </article>
       <section className="mt-10 pt-5 border-t border-gray-200">
         <h2 className="text-2xl mb-3">댓글</h2>
