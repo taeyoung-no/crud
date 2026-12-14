@@ -2,7 +2,10 @@ package com.example.crud.post;
 
 import com.example.crud.comment.CommentRepository;
 import com.example.crud.global.page.CursorResponse;
+import com.example.crud.image.Image;
+import com.example.crud.image.ImageRepository;
 import com.example.crud.image.ImageStorage;
+import com.example.crud.image.InvalidImageException;
 import com.example.crud.user.User;
 import com.example.crud.user.UserNotFoundException;
 import com.example.crud.user.UserRepository;
@@ -23,18 +26,21 @@ public class PostService {
 	private final UserRepository userRepository;
 	private final PostLikeRepository postLikeRepository;
 	private final CommentRepository commentRepository;
+	private final ImageRepository imageRepository;
 	private final ImageStorage imageStorage;
 	private final Clock clock;
 	private final PopularPostCache popularPostCache;
 	private final TransactionTemplate transactionTemplate;
 
 	public PostService(PostRepository postRepository, UserRepository userRepository,
-			PostLikeRepository postLikeRepository, CommentRepository commentRepository, ImageStorage imageStorage, Clock clock,
+			PostLikeRepository postLikeRepository, CommentRepository commentRepository,
+			ImageRepository imageRepository, ImageStorage imageStorage, Clock clock,
 			PopularPostCache popularPostCache, TransactionTemplate transactionTemplate) {
 		this.postRepository = postRepository;
 		this.userRepository = userRepository;
 		this.postLikeRepository = postLikeRepository;
 		this.commentRepository = commentRepository;
+		this.imageRepository = imageRepository;
 		this.imageStorage = imageStorage;
 		this.clock = clock;
 		this.popularPostCache = popularPostCache;
@@ -45,9 +51,11 @@ public class PostService {
 	public PostResponse create(Long userId, CreatePostRequest request) {
 		User author = userRepository.findById(userId)
 				.orElseThrow(UserNotFoundException::new);
-		List<String> imageKeys = request.imageKeys() == null ? List.of() : request.imageKeys();
-		Post post = postRepository.save(new Post(request.title(), request.content(), author, imageKeys));
-		return toResponse(post);
+		Post post = postRepository.save(new Post(request.title(), request.content(), author));
+		if (request.imageKeys() != null) {
+			attachImages(userId, post, request.imageKeys().stream().distinct().toList());
+		}
+		return toResponse(post, imageRepository.findImageKeysByPostId(post.getId()));
 	}
 
 	@Transactional
@@ -68,6 +76,7 @@ public class PostService {
 		if (!post.isWrittenBy(userId)) {
 			throw new NotPostAuthorException();
 		}
+		imageRepository.detachAllByPostId(postId, LocalDateTime.now(clock));
 		commentRepository.deleteAllByPostId(postId);
 		postLikeRepository.deleteAllByPostId(postId);
 		postRepository.delete(post);
@@ -122,9 +131,23 @@ public class PostService {
 		}
 	}
 
+	private void attachImages(Long userId, Post post, List<String> keys) {
+		if (keys.isEmpty()) {
+			return;
+		}
+		int attached = imageRepository.attach(post, keys, userId, LocalDateTime.now(clock));
+		if (attached != keys.size()) {
+			throw new InvalidImageException();
+		}
+	}
+
 	private PostResponse toResponse(Post post) {
-		List<String> imageUrls = post.getImages().stream()
-				.map(image -> imageStorage.getUrl(image.getImageKey()))
+		return toResponse(post, post.getImages().stream().map(Image::getImageKey).toList());
+	}
+
+	private PostResponse toResponse(Post post, List<String> imageKeys) {
+		List<String> imageUrls = imageKeys.stream()
+				.map(imageStorage::getUrl)
 				.toList();
 		return new PostResponse(post.getId(), post.getTitle(), post.getContent(),
 				UserResponse.from(post.getAuthor()), post.getCreatedAt(), imageUrls,

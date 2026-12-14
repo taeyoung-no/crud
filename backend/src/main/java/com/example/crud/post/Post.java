@@ -1,7 +1,7 @@
 package com.example.crud.post;
 
+import com.example.crud.image.Image;
 import com.example.crud.user.User;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -40,21 +40,18 @@ public class Post {
 	@Column(nullable = false)
 	private long likeCount;
 
-	@OneToMany(mappedBy = "post", cascade = CascadeType.ALL)
+	@OneToMany(mappedBy = "post")
 	@OrderBy("id")
-	private List<PostImage> images = new ArrayList<>();
+	private List<Image> images = new ArrayList<>();
 
 	protected Post() {
 	}
 
-	public Post(String title, String content, User author, List<String> imageKeys) {
+	public Post(String title, String content, User author) {
 		this.title = title;
 		this.content = content;
 		this.author = author;
 		this.createdAt = LocalDateTime.now();
-		for (String imageKey : imageKeys) {
-			images.add(new PostImage(this, imageKey));
-		}
 	}
 
 	public void update(String title, String content) {
@@ -90,7 +87,7 @@ public class Post {
 		return likeCount;
 	}
 
-	public List<PostImage> getImages() {
+	public List<Image> getImages() {
 		return images;
 	}
 
