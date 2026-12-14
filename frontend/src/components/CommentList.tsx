@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
 import { errorMessage } from "../api/client";
 import { getComments, type CommentResponse } from "../api/comment";
+import { useAuthStore } from "../store/authStore";
+import CommentEditForm from "./CommentEditForm";
 import CommentForm from "./CommentForm";
 
 function CommentList({ postId }: { postId: number }) {
   const [comments, setComments] = useState<CommentResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
+  const [editingId, setEditingId] = useState<number>();
+  const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
     getComments(postId)
@@ -29,10 +33,33 @@ function CommentList({ postId }: { postId: number }) {
         <div className="space-y-5 mb-5">
           {comments.map((comment) => (
             <article key={comment.id}>
-              <p className="text-sm text-gray-500">
-                {comment.author.username} | {new Date(comment.createdAt).toLocaleString("ko-KR")}
-              </p>
-              <p className="mt-1 whitespace-pre-wrap break-words">{comment.content}</p>
+              <div className="flex justify-between text-sm">
+                <p className="text-gray-500">
+                  {comment.author.username} | {new Date(comment.createdAt).toLocaleString("ko-KR")}
+                </p>
+                {user?.id === comment.author.id && editingId !== comment.id && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingId(comment.id)}
+                    className="cursor-pointer text-blue-800 hover:text-black hover:underline"
+                  >
+                    수정
+                  </button>
+                )}
+              </div>
+              {editingId === comment.id ? (
+                <CommentEditForm
+                  postId={postId}
+                  comment={comment}
+                  onUpdated={(updated) => {
+                    setComments(comments.map((c) => (c.id === updated.id ? updated : c)));
+                    setEditingId(undefined);
+                  }}
+                  onCancel={() => setEditingId(undefined)}
+                />
+              ) : (
+                <p className="mt-1 whitespace-pre-wrap break-words">{comment.content}</p>
+              )}
             </article>
           ))}
         </div>
