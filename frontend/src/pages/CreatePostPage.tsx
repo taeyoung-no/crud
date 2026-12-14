@@ -1,10 +1,17 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { errorMessage } from "../api/client";
+import { ALLOWED_IMAGE_TYPES, uploadImage } from "../api/image";
 import { createPost } from "../api/post";
 import { createPostSchema, type CreatePostFormData } from "../schemas/post";
 import { useAuthStore } from "../store/authStore";
+
+type UploadedImage = {
+  key: string;
+  name: string;
+};
 
 function CreatePostPage() {
   const navigate = useNavigate();
@@ -15,10 +22,37 @@ function CreatePostPage() {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<CreatePostFormData>({ resolver: zodResolver(createPostSchema) });
+  const [images, setImages] = useState<UploadedImage[]>([]);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const onSelectImages = async (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    for (const file of files) {
+      if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+        alert(`${file.name}: jpeg, png, webp만 올릴 수 있어요`);
+        continue;
+      }
+      setUploadingCount((count) => count + 1);
+      try {
+        const key = await uploadImage(file);
+        setImages((prev) => [...prev, { key, name: file.name }]);
+      } catch (e) {
+        alert(errorMessage(e, `${file.name} 업로드 실패`));
+      } finally {
+        setUploadingCount((count) => count - 1);
+      }
+    }
+  };
+
+  const removeImage = (key: string) => {
+    setImages((prev) => prev.filter((image) => image.key !== key));
+  };
 
   const onSubmit = async (values: CreatePostFormData) => {
     try {
-      const post = await createPost(values);
+      const post = await createPost({ ...values, imageKeys: images.map((image) => image.key) });
       navigate(`/posts/${post.id}`);
     } catch (e) {
       alert(errorMessage(e, "글 발행 실패"));
@@ -39,7 +73,39 @@ function CreatePostPage() {
             <p className="min-h-6 text-red-500">{errors.title?.message}</p>
           </div>
           <div>
-            <label htmlFor="content">내용</label>
+            <div className="flex items-baseline justify-between gap-2">
+              <label htmlFor="content">내용</label>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingCount > 0}
+                className="cursor-pointer text-blue-800 hover:text-black hover:underline disabled:text-black disabled:cursor-default disabled:hover:no-underline"
+              >
+                {uploadingCount > 0 ? "업로드 중..." : "이미지"}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ALLOWED_IMAGE_TYPES.join(",")}
+                multiple
+                className="hidden"
+                onChange={onSelectImages}
+              />
+            </div>
+            <ul className="mt-2 space-y-1">
+              {images.map((image) => (
+                <li key={image.key} className="flex items-center justify-between gap-2">
+                  <span className="truncate">{image.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeImage(image.key)}
+                    className="shrink-0 cursor-pointer text-blue-800 hover:text-black hover:underline"
+                  >
+                    제거
+                  </button>
+                </li>
+              ))}
+            </ul>
             <textarea
               id="content"
               rows={10}
@@ -55,7 +121,7 @@ function CreatePostPage() {
           </Link>
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || uploadingCount > 0}
             className="cursor-pointer px-3 py-2 text-xl text-blue-800 hover:text-black hover:underline disabled:text-black disabled:cursor-default disabled:hover:no-underline"
           >
             {isSubmitting ? "발행하는 중..." : "발행"}

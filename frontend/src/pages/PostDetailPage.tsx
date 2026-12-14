@@ -90,6 +90,13 @@ function PostDetailPage() {
             </div>
           )}
         </div>
+        {post.imageUrls.length > 0 && (
+          <div className="mb-6 space-y-4">
+            {post.imageUrls.map((url) => (
+              <img key={url} src={url} alt="" className="w-full max-h-[32rem] object-contain" />
+            ))}
+          </div>
+        )}
         <p className="whitespace-pre-wrap break-words text-xl">{post.content}</p>
         <button
           type="button"
