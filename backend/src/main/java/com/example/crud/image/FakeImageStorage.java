@@ -1,5 +1,6 @@
 package com.example.crud.image;
 
+import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +18,11 @@ public class FakeImageStorage implements ImageStorage {
 	@Override
 	public String getUrl(String key) {
 		return BASE_URL + key;
+	}
+
+	@Override
+	public List<String> deleteAll(List<String> keys) {
+		return keys;
 	}
 
 }
