@@ -16,7 +16,9 @@ function Navbar() {
           </button>
         </div>
         <div className="flex items-center gap-3">
-          <a className="cursor-pointer text-xl text-black hover:underline">회원가입</a>
+          <Link to="/signup" className="cursor-pointer text-xl text-black hover:underline">
+            회원가입
+          </Link>
           <a className="cursor-pointer text-xl text-black hover:underline">로그인</a>
         </div>
       </nav>
