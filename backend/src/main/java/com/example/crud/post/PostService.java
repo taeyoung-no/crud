@@ -66,7 +66,10 @@ public class PostService {
 			throw new NotPostAuthorException();
 		}
 		post.update(request.title(), request.content());
-		return toResponse(post);
+		if (request.imageKeys() != null) {
+			replaceImages(userId, post, request.imageKeys().stream().distinct().toList());
+		}
+		return toResponse(post, imageRepository.findImageKeysByPostId(postId));
 	}
 
 	@Transactional
@@ -129,6 +132,17 @@ public class PostService {
 		} catch (DataIntegrityViolationException e) {
 			throw new AlreadyLikedException();
 		}
+	}
+
+	private void replaceImages(Long userId, Post post, List<String> keys) {
+		LocalDateTime now = LocalDateTime.now(clock);
+		List<String> currentKeys = imageRepository.findImageKeysByPostId(post.getId());
+		if (keys.isEmpty()) {
+			imageRepository.detachAllByPostId(post.getId(), now);
+		} else {
+			imageRepository.detachByPostIdExcept(post.getId(), keys, now);
+		}
+		attachImages(userId, post, keys.stream().filter(key -> !currentKeys.contains(key)).toList());
 	}
 
 	private void attachImages(Long userId, Post post, List<String> keys) {

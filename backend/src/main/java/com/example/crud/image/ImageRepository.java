@@ -27,6 +27,15 @@ public interface ImageRepository extends JpaRepository<Image, Long> {
 			""")
 	void detachAllByPostId(@Param("postId") Long postId, @Param("now") LocalDateTime now);
 
+	@Modifying
+	@Query("""
+			update Image i
+			set i.post = null, i.status = com.example.crud.image.ImageStatus.DELETED, i.statusChangedAt = :now
+			where i.post.id = :postId and i.imageKey not in :keys
+			""")
+	void detachByPostIdExcept(@Param("postId") Long postId, @Param("keys") List<String> keys,
+			@Param("now") LocalDateTime now);
+
 	@Query("select i.imageKey from Image i where i.post.id = :postId order by i.id")
 	List<String> findImageKeysByPostId(@Param("postId") Long postId);
 
