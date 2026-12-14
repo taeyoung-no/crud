@@ -40,6 +40,18 @@ public class Comment {
 		this.createdAt = LocalDateTime.now();
 	}
 
+	public void update(String content) {
+		this.content = content;
+	}
+
+	public boolean isWrittenBy(Long userId) {
+		return author.getId().equals(userId);
+	}
+
+	public boolean belongsTo(Long postId) {
+		return post.getId().equals(postId);
+	}
+
 	public Long getId() {
 		return id;
 	}

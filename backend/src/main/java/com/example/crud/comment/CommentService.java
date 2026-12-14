@@ -33,6 +33,18 @@ public class CommentService {
 		return CommentResponse.from(commentRepository.save(new Comment(post, author, request.content())));
 	}
 
+	@Transactional
+	public CommentResponse update(Long userId, Long postId, Long commentId, UpdateCommentRequest request) {
+		Comment comment = commentRepository.findById(commentId)
+				.filter(found -> found.belongsTo(postId))
+				.orElseThrow(CommentNotFoundException::new);
+		if (!comment.isWrittenBy(userId)) {
+			throw new NotCommentAuthorException();
+		}
+		comment.update(request.content());
+		return CommentResponse.from(comment);
+	}
+
 	@Transactional(readOnly = true)
 	public List<CommentResponse> getComments(Long postId) {
 		if (!postRepository.existsById(postId)) {
