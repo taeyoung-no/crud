@@ -21,9 +21,9 @@ function Navbar() {
           <Link to="/popular" className="cursor-pointer text-xl text-black hover:underline">
             인기글
           </Link>
-          <button type="button" className="cursor-pointer text-xl text-black hover:underline">
+          <Link to="/posts/new" className="cursor-pointer text-xl text-black hover:underline">
             글 발행
-          </button>
+          </Link>
         </div>
         {!isLoading &&
           (user ? (
