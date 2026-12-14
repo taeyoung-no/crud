@@ -57,6 +57,15 @@ public class Post {
 		}
 	}
 
+	public void update(String title, String content) {
+		this.title = title;
+		this.content = content;
+	}
+
+	public boolean isWrittenBy(Long userId) {
+		return author.getId().equals(userId);
+	}
+
 	public Long getId() {
 		return id;
 	}

@@ -47,6 +47,17 @@ public class PostService {
 		return toResponse(post);
 	}
 
+	@Transactional
+	public PostResponse update(Long userId, Long postId, UpdatePostRequest request) {
+		Post post = postRepository.findById(postId)
+				.orElseThrow(PostNotFoundException::new);
+		if (!post.isWrittenBy(userId)) {
+			throw new NotPostAuthorException();
+		}
+		post.update(request.title(), request.content());
+		return toResponse(post);
+	}
+
 	@Transactional(readOnly = true)
 	public PostResponse getPost(Long postId) {
 		return postRepository.findById(postId)
