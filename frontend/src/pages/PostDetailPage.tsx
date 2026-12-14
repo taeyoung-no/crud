@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
-import { getPost, likePost, type PostResponse } from "../api/post";
+import { deletePost, getPost, likePost, type PostResponse } from "../api/post";
 import CommentList from "../components/CommentList";
 import LatestPostList from "../components/LatestPostList";
 import PopularPostList from "../components/PopularPostList";
@@ -13,6 +13,7 @@ function PostDetailPage() {
   const [post, setPost] = useState<PostResponse>();
   const [error, setError] = useState<string>();
   const [isLiking, setIsLiking] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
 
@@ -39,6 +40,17 @@ function PostDetailPage() {
       .finally(() => setIsLiking(false));
   };
 
+  const handleDelete = () => {
+    if (!post || !confirm("글을 삭제할까요?")) return;
+    setIsDeleting(true);
+    deletePost(post.id)
+      .then(() => navigate("/"))
+      .catch((e) => {
+        alert(errorMessage(e, "글 삭제 실패"));
+        setIsDeleting(false);
+      });
+  };
+
   if (error) {
     return (
       <main className="max-w-2xl mx-auto w-full flex-1 pb-10">
@@ -63,9 +75,19 @@ function PostDetailPage() {
             {post.author.username} | {new Date(post.createdAt).toLocaleString("ko-KR")}
           </p>
           {user?.id === post.author.id && (
-            <Link to={`/posts/${post.id}/edit`} className="text-blue-800 hover:text-black hover:underline">
-              수정
-            </Link>
+            <div className="flex gap-2">
+              <Link to={`/posts/${post.id}/edit`} className="text-blue-800 hover:text-black hover:underline">
+                수정
+              </Link>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={isDeleting}
+                className="cursor-pointer text-blue-800 hover:text-black hover:underline disabled:text-black disabled:cursor-default disabled:hover:no-underline"
+              >
+                {isDeleting ? "삭제하는 중..." : "삭제"}
+              </button>
+            </div>
           )}
         </div>
         <p className="whitespace-pre-wrap break-words text-xl">{post.content}</p>

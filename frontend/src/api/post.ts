@@ -31,6 +31,10 @@ export async function updatePost(id: number, request: UpdatePostRequest): Promis
   return response.data;
 }
 
+export async function deletePost(id: number): Promise<void> {
+  await apiClient.delete(`/posts/${id}`);
+}
+
 export async function likePost(id: number): Promise<void> {
   await apiClient.post(`/posts/${id}/likes`);
 }
