@@ -7,8 +7,10 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.BDDMockito.willThrow;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -197,6 +199,99 @@ class PostControllerTest {
 		willThrow(new PostNotFoundException()).given(postService).like(1L, 2L);
 
 		mockMvc.perform(post("/api/posts/2/likes"))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	@DisplayName("게시글 수정 성공")
+	void update() throws Exception {
+		loginAs(1L);
+		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content"))).willReturn(RESPONSE);
+
+		mockMvc.perform(put("/api/posts/2")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "title", "content": "content"}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(1))
+				.andExpect(jsonPath("$.title").value("title"))
+				.andExpect(jsonPath("$.content").value("content"));
+	}
+
+	@Test
+	@DisplayName("게시글 수정 형식 오류 400")
+	void updateWithInvalidRequest() throws Exception {
+		loginAs(1L);
+
+		mockMvc.perform(put("/api/posts/2")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "   ", "content": "content"}
+								"""))
+				.andExpect(status().isBadRequest());
+
+		verify(postService, never()).update(anyLong(), anyLong(), any());
+	}
+
+	@Test
+	@DisplayName("게시글 수정 실패 403 (작성자 아님)")
+	void updateByOtherUser() throws Exception {
+		loginAs(1L);
+		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content")))
+				.willThrow(new NotPostAuthorException());
+
+		mockMvc.perform(put("/api/posts/2")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "title", "content": "content"}
+								"""))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@DisplayName("게시글 수정 실패 404 (게시글 없음)")
+	void updateUnknownPost() throws Exception {
+		loginAs(1L);
+		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content")))
+				.willThrow(new PostNotFoundException());
+
+		mockMvc.perform(put("/api/posts/2")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "title", "content": "content"}
+								"""))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	@DisplayName("게시글 삭제 성공")
+	void deletePost() throws Exception {
+		loginAs(1L);
+
+		mockMvc.perform(delete("/api/posts/2"))
+				.andExpect(status().isOk());
+
+		verify(postService).delete(1L, 2L);
+	}
+
+	@Test
+	@DisplayName("게시글 삭제 실패 403 (작성자 아님)")
+	void deleteByOtherUser() throws Exception {
+		loginAs(1L);
+		willThrow(new NotPostAuthorException()).given(postService).delete(1L, 2L);
+
+		mockMvc.perform(delete("/api/posts/2"))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	@DisplayName("게시글 삭제 실패 404 (게시글 없음)")
+	void deleteUnknownPost() throws Exception {
+		loginAs(1L);
+		willThrow(new PostNotFoundException()).given(postService).delete(1L, 2L);
+
+		mockMvc.perform(delete("/api/posts/2"))
 				.andExpect(status().isNotFound());
 	}
 

@@ -39,4 +39,21 @@ class CommentRepositoryTest {
 		assertThat(comments).extracting(Comment::getContent).containsExactly("comment1", "comment2");
 	}
 
+	@Test
+	@DisplayName("특정 게시글 댓글만 삭제")
+	void deleteAllByPostId() {
+		User user = userRepository.save(new User("username", "qwer1234"));
+		Post post = postRepository.save(new Post("title", "content", user, List.of()));
+		Post otherPost = postRepository.save(new Post("title2", "content2", user, List.of()));
+		commentRepository.save(new Comment(post, user, "comment1"));
+		commentRepository.save(new Comment(post, user, "comment2"));
+		commentRepository.save(new Comment(otherPost, user, "other"));
+
+		commentRepository.deleteAllByPostId(post.getId());
+
+		assertThat(commentRepository.findAllByPostIdOrderByIdAsc(post.getId())).isEmpty();
+		assertThat(commentRepository.findAllByPostIdOrderByIdAsc(otherPost.getId()))
+				.extracting(Comment::getContent).containsExactly("other");
+	}
+
 }

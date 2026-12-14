@@ -2,8 +2,10 @@ package com.example.crud.global.security;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.crud.comment.CommentService;
@@ -120,6 +122,24 @@ class SecurityConfigTest {
 						.content("""
 								{"title": "title", "content": "content"}
 								"""))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@DisplayName("게시글 수정은 토큰 필요")
+	void updatePostRequiresToken() throws Exception {
+		mockMvc.perform(put("/api/posts/1")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "title", "content": "content"}
+								"""))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	@DisplayName("게시글 삭제는 토큰 필요")
+	void deletePostRequiresToken() throws Exception {
+		mockMvc.perform(delete("/api/posts/1"))
 				.andExpect(status().isUnauthorized());
 	}
 

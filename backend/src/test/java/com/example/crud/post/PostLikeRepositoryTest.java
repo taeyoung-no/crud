@@ -53,4 +53,20 @@ class PostLikeRepositoryTest {
 		assertThat(postLikeRepository.existsByPostIdAndUserId(post.getId(), other.getId())).isFalse();
 	}
 
+	@Test
+	@DisplayName("특정 게시글 좋아요만 삭제")
+	void deleteAllByPostId() {
+		User other = userRepository.save(new User("username2", "qwer1234"));
+		Post otherPost = postRepository.save(new Post("title2", "content2", user, List.of()));
+		postLikeRepository.save(new PostLike(post, user));
+		postLikeRepository.save(new PostLike(post, other));
+		postLikeRepository.save(new PostLike(otherPost, user));
+
+		postLikeRepository.deleteAllByPostId(post.getId());
+
+		assertThat(postLikeRepository.existsByPostIdAndUserId(post.getId(), user.getId())).isFalse();
+		assertThat(postLikeRepository.existsByPostIdAndUserId(post.getId(), other.getId())).isFalse();
+		assertThat(postLikeRepository.existsByPostIdAndUserId(otherPost.getId(), user.getId())).isTrue();
+	}
+
 }

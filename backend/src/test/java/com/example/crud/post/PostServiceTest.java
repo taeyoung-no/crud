@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.example.crud.comment.CommentRepository;
 import com.example.crud.global.page.CursorResponse;
 import com.example.crud.image.ImageStorage;
 import com.example.crud.user.User;
@@ -46,6 +47,9 @@ class PostServiceTest {
 	private PostLikeRepository postLikeRepository;
 
 	@Mock
+	private CommentRepository commentRepository;
+
+	@Mock
 	private ImageStorage imageStorage;
 
 	@Mock
@@ -64,7 +68,7 @@ class PostServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		postService = new PostService(postRepository, userRepository, postLikeRepository, imageStorage, CLOCK,
+		postService = new PostService(postRepository, userRepository, postLikeRepository, commentRepository, imageStorage, CLOCK,
 				popularPostCache, new TransactionTemplate(transactionManager));
 	}
 
@@ -227,6 +231,73 @@ class PostServiceTest {
 		assertThatThrownBy(() -> postService.like(1L, 1L))
 				.isInstanceOf(UserNotFoundException.class);
 		verify(postLikeRepository, never()).save(any());
+	}
+
+	@Test
+	@DisplayName("게시글 수정 성공")
+	void update() {
+		Post post = new Post("title", "content", author, List.of());
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
+
+		PostResponse response = postService.update(1L, 1L, new UpdatePostRequest("new title", "new content"));
+
+		assertThat(response.title()).isEqualTo("new title");
+		assertThat(response.content()).isEqualTo("new content");
+		assertThat(post.getTitle()).isEqualTo("new title");
+		assertThat(post.getContent()).isEqualTo("new content");
+	}
+
+	@Test
+	@DisplayName("게시글 수정 실패 (작성자 아님)")
+	void updateByOtherUser() {
+		Post post = new Post("title", "content", author, List.of());
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
+
+		assertThatThrownBy(() -> postService.update(2L, 1L, new UpdatePostRequest("new title", "new content")))
+				.isInstanceOf(NotPostAuthorException.class);
+		assertThat(post.getTitle()).isEqualTo("title");
+		assertThat(post.getContent()).isEqualTo("content");
+	}
+
+	@Test
+	@DisplayName("게시글 수정 실패 (게시글 없음)")
+	void updateUnknownPost() {
+		assertThatThrownBy(() -> postService.update(1L, 1L, new UpdatePostRequest("new title", "new content")))
+				.isInstanceOf(PostNotFoundException.class);
+	}
+
+	@Test
+	@DisplayName("게시글 삭제 성공 (댓글, 좋아요도 삭제)")
+	void delete() {
+		Post post = new Post("title", "content", author, List.of());
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
+
+		postService.delete(1L, 1L);
+
+		verify(commentRepository).deleteAllByPostId(1L);
+		verify(postLikeRepository).deleteAllByPostId(1L);
+		verify(postRepository).delete(post);
+	}
+
+	@Test
+	@DisplayName("게시글 삭제 실패 (작성자 아님)")
+	void deleteByOtherUser() {
+		Post post = new Post("title", "content", author, List.of());
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
+
+		assertThatThrownBy(() -> postService.delete(2L, 1L))
+				.isInstanceOf(NotPostAuthorException.class);
+		verify(commentRepository, never()).deleteAllByPostId(any());
+		verify(postLikeRepository, never()).deleteAllByPostId(any());
+		verify(postRepository, never()).delete(any());
+	}
+
+	@Test
+	@DisplayName("게시글 삭제 실패 (게시글 없음)")
+	void deleteUnknownPost() {
+		assertThatThrownBy(() -> postService.delete(1L, 1L))
+				.isInstanceOf(PostNotFoundException.class);
+		verify(postRepository, never()).delete(any());
 	}
 
 	private Post postWithId(Long id) {
