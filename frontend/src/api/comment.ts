@@ -23,3 +23,7 @@ export async function updateComment(
   const response = await apiClient.put<CommentResponse>(`/posts/${postId}/comments/${commentId}`, request);
   return response.data;
 }
+
+export async function deleteComment(postId: number, commentId: number): Promise<void> {
+  await apiClient.delete(`/posts/${postId}/comments/${commentId}`);
+}

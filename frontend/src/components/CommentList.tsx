@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { errorMessage } from "../api/client";
-import { getComments, type CommentResponse } from "../api/comment";
+import { deleteComment, getComments, type CommentResponse } from "../api/comment";
 import { useAuthStore } from "../store/authStore";
 import CommentEditForm from "./CommentEditForm";
 import CommentForm from "./CommentForm";
@@ -10,6 +10,7 @@ function CommentList({ postId }: { postId: number }) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [editingId, setEditingId] = useState<number>();
+  const [deletingId, setDeletingId] = useState<number>();
   const user = useAuthStore((state) => state.user);
 
   useEffect(() => {
@@ -21,6 +22,15 @@ function CommentList({ postId }: { postId: number }) {
       .catch((e) => setError(errorMessage(e, "댓글을 불러오지 못했습니다")))
       .finally(() => setIsLoading(false));
   }, [postId]);
+
+  const handleDelete = (commentId: number) => {
+    if (!confirm("댓글을 삭제할까요?")) return;
+    setDeletingId(commentId);
+    deleteComment(postId, commentId)
+      .then(() => setComments(comments.filter((c) => c.id !== commentId)))
+      .catch((e) => alert(errorMessage(e, "댓글 삭제 실패")))
+      .finally(() => setDeletingId(undefined));
+  };
 
   if (isLoading) return <p className="text-center text-2xl">불러오는 중...</p>;
   if (error) return <p className="text-center text-2xl">{error}</p>;
@@ -38,13 +48,23 @@ function CommentList({ postId }: { postId: number }) {
                   {comment.author.username} | {new Date(comment.createdAt).toLocaleString("ko-KR")}
                 </p>
                 {user?.id === comment.author.id && editingId !== comment.id && (
-                  <button
-                    type="button"
-                    onClick={() => setEditingId(comment.id)}
-                    className="cursor-pointer text-blue-800 hover:text-black hover:underline"
-                  >
-                    수정
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(comment.id)}
+                      className="cursor-pointer text-blue-800 hover:text-black hover:underline"
+                    >
+                      수정
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(comment.id)}
+                      disabled={deletingId === comment.id}
+                      className="cursor-pointer text-blue-800 hover:text-black hover:underline disabled:text-black disabled:cursor-default disabled:hover:no-underline"
+                    >
+                      {deletingId === comment.id ? "삭제하는 중..." : "삭제"}
+                    </button>
+                  </div>
                 )}
               </div>
               {editingId === comment.id ? (
