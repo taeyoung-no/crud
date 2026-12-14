@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { getPost, likePost, type PostResponse } from "../api/post";
 import CommentList from "../components/CommentList";
@@ -58,9 +58,16 @@ function PostDetailPage() {
     <main className="max-w-2xl mx-auto w-full flex-1 pb-10">
       <article>
         <h1 className="text-3xl mb-2">{post.title}</h1>
-        <p className="text-gray-500 mb-6">
-          {post.author.username} | {new Date(post.createdAt).toLocaleString("ko-KR")}
-        </p>
+        <div className="flex justify-between mb-6">
+          <p className="text-gray-500">
+            {post.author.username} | {new Date(post.createdAt).toLocaleString("ko-KR")}
+          </p>
+          {user?.id === post.author.id && (
+            <Link to={`/posts/${post.id}/edit`} className="text-blue-800 hover:text-black hover:underline">
+              수정
+            </Link>
+          )}
+        </div>
         <p className="whitespace-pre-wrap break-words text-xl">{post.content}</p>
         <button
           type="button"
