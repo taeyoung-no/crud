@@ -25,6 +25,12 @@ function refreshTokens(): Promise<void> {
   return refreshing;
 }
 
+let onSessionExpired = () => {};
+
+export function setOnSessionExpired(callback: () => void) {
+  onSessionExpired = callback;
+}
+
 type RetryableRequest = InternalAxiosRequestConfig & { retried?: boolean };
 
 apiClient.interceptors.response.use(
@@ -36,7 +42,12 @@ apiClient.interceptors.response.use(
       throw error;
     }
     request.retried = true;
-    await refreshTokens();
+    try {
+      await refreshTokens();
+    } catch {
+      onSessionExpired();
+      throw error;
+    }
     return apiClient(request);
   },
 );

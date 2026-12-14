@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { setOnSessionExpired } from "../api/client";
 import { getMe, login as loginApi, logout as logoutApi, type LoginRequest, type UserResponse } from "../api/user";
 
 type AuthState = {
@@ -31,3 +32,5 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 }));
+
+setOnSessionExpired(() => useAuthStore.setState({ user: null }));
