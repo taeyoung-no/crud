@@ -1,5 +1,6 @@
 package com.example.crud.post;
 
+import com.example.crud.comment.CommentRepository;
 import com.example.crud.global.page.CursorResponse;
 import com.example.crud.image.ImageStorage;
 import com.example.crud.user.User;
@@ -21,17 +22,19 @@ public class PostService {
 	private final PostRepository postRepository;
 	private final UserRepository userRepository;
 	private final PostLikeRepository postLikeRepository;
+	private final CommentRepository commentRepository;
 	private final ImageStorage imageStorage;
 	private final Clock clock;
 	private final PopularPostCache popularPostCache;
 	private final TransactionTemplate transactionTemplate;
 
 	public PostService(PostRepository postRepository, UserRepository userRepository,
-			PostLikeRepository postLikeRepository, ImageStorage imageStorage, Clock clock,
+			PostLikeRepository postLikeRepository, CommentRepository commentRepository, ImageStorage imageStorage, Clock clock,
 			PopularPostCache popularPostCache, TransactionTemplate transactionTemplate) {
 		this.postRepository = postRepository;
 		this.userRepository = userRepository;
 		this.postLikeRepository = postLikeRepository;
+		this.commentRepository = commentRepository;
 		this.imageStorage = imageStorage;
 		this.clock = clock;
 		this.popularPostCache = popularPostCache;
@@ -56,6 +59,18 @@ public class PostService {
 		}
 		post.update(request.title(), request.content());
 		return toResponse(post);
+	}
+
+	@Transactional
+	public void delete(Long userId, Long postId) {
+		Post post = postRepository.findById(postId)
+				.orElseThrow(PostNotFoundException::new);
+		if (!post.isWrittenBy(userId)) {
+			throw new NotPostAuthorException();
+		}
+		commentRepository.deleteAllByPostId(postId);
+		postLikeRepository.deleteAllByPostId(postId);
+		postRepository.delete(post);
 	}
 
 	@Transactional(readOnly = true)
