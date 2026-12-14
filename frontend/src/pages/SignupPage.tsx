@@ -4,9 +4,11 @@ import { Link, useNavigate } from "react-router-dom";
 import { errorMessage } from "../api/client";
 import { signup } from "../api/user";
 import { signupSchema, type SignupFormData } from "../schemas/signup";
+import { useAuthStore } from "../store/authStore";
 
 function SignupPage() {
   const navigate = useNavigate();
+  const login = useAuthStore((state) => state.login);
   const {
     register,
     handleSubmit,
@@ -15,8 +17,9 @@ function SignupPage() {
 
   const onSubmit = async (values: SignupFormData) => {
     try {
-      await signup({ username: values.username, password: values.password });
-      alert("회원가입 완료");
+      const request = { username: values.username, password: values.password };
+      await signup(request);
+      await login(request);
       navigate("/");
     } catch (e) {
       alert(errorMessage(e, "회원가입 실패"));

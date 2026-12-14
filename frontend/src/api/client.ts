@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 
 export const apiClient = axios.create({
   baseURL: "/api",
@@ -10,3 +10,33 @@ export function errorMessage(error: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+let refreshing: Promise<void> | null = null;
+
+function refreshTokens(): Promise<void> {
+  if (!refreshing) {
+    refreshing = apiClient
+      .post("/users/refresh")
+      .then(() => undefined)
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return refreshing;
+}
+
+type RetryableRequest = InternalAxiosRequestConfig & { retried?: boolean };
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const request: RetryableRequest | undefined = error.config;
+    const isAuthRequest = request?.url === "/users/login" || request?.url === "/users/refresh";
+    if (error.response?.status !== 401 || !request || request.retried || isAuthRequest) {
+      throw error;
+    }
+    request.retried = true;
+    await refreshTokens();
+    return apiClient(request);
+  },
+);
