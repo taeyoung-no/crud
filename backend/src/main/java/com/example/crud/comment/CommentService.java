@@ -45,6 +45,17 @@ public class CommentService {
 		return CommentResponse.from(comment);
 	}
 
+	@Transactional
+	public void delete(Long userId, Long postId, Long commentId) {
+		Comment comment = commentRepository.findById(commentId)
+				.filter(found -> found.belongsTo(postId))
+				.orElseThrow(CommentNotFoundException::new);
+		if (!comment.isWrittenBy(userId)) {
+			throw new NotCommentAuthorException();
+		}
+		commentRepository.delete(comment);
+	}
+
 	@Transactional(readOnly = true)
 	public List<CommentResponse> getComments(Long postId) {
 		if (!postRepository.existsById(postId)) {
