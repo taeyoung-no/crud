@@ -15,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.crud.global.page.CursorResponse;
+import com.example.crud.image.ImageResponse;
+import com.example.crud.image.InvalidImageException;
 import com.example.crud.user.UserResponse;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -35,7 +37,8 @@ import org.springframework.test.web.servlet.MockMvc;
 class PostControllerTest {
 
 	private static final PostResponse RESPONSE = new PostResponse(1L, "title", "content",
-			new UserResponse(1L, "username"), LocalDateTime.of(2026, 12, 11, 12, 0), List.of("url1", "url2"), 3L);
+			new UserResponse(1L, "username"), LocalDateTime.of(2026, 12, 11, 12, 0),
+			List.of(new ImageResponse("key1", "url1"), new ImageResponse("key2", "url2")), 3L);
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -67,8 +70,10 @@ class PostControllerTest {
 				.andExpect(jsonPath("$.author.id").value(1))
 				.andExpect(jsonPath("$.author.username").value("username"))
 				.andExpect(jsonPath("$.createdAt").value("2026-12-11T12:00:00"))
-				.andExpect(jsonPath("$.imageUrls[0]").value("url1"))
-				.andExpect(jsonPath("$.imageUrls[1]").value("url2"))
+				.andExpect(jsonPath("$.images[0].key").value("key1"))
+				.andExpect(jsonPath("$.images[0].url").value("url1"))
+				.andExpect(jsonPath("$.images[1].key").value("key2"))
+				.andExpect(jsonPath("$.images[1].url").value("url2"))
 				.andExpect(jsonPath("$.likeCount").value(3));
 	}
 
@@ -84,6 +89,21 @@ class PostControllerTest {
 								{"title": "title", "content": "content"}
 								"""))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	@DisplayName("게시글 작성 시 사진 오류 400")
+	void createWithInvalidImage() throws Exception {
+		loginAs(1L);
+		given(postService.create(1L, new CreatePostRequest("title", "content", List.of("other"))))
+				.willThrow(new InvalidImageException());
+
+		mockMvc.perform(post("/api/posts")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "title", "content": "content", "imageKeys": ["other"]}
+								"""))
+				.andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -206,7 +226,7 @@ class PostControllerTest {
 	@DisplayName("게시글 수정 성공")
 	void update() throws Exception {
 		loginAs(1L);
-		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content"))).willReturn(RESPONSE);
+		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content", null))).willReturn(RESPONSE);
 
 		mockMvc.perform(put("/api/posts/2")
 						.contentType(MediaType.APPLICATION_JSON)
@@ -217,6 +237,37 @@ class PostControllerTest {
 				.andExpect(jsonPath("$.id").value(1))
 				.andExpect(jsonPath("$.title").value("title"))
 				.andExpect(jsonPath("$.content").value("content"));
+	}
+
+	@Test
+	@DisplayName("게시글 수정 시 사진 목록 전달")
+	void updateWithImages() throws Exception {
+		loginAs(1L);
+		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content", List.of("key2", "key3"))))
+				.willReturn(RESPONSE);
+
+		mockMvc.perform(put("/api/posts/2")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "title", "content": "content", "imageKeys": ["key2", "key3"]}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.images[0].key").value("key1"));
+	}
+
+	@Test
+	@DisplayName("게시글 수정 시 사진 오류 400")
+	void updateWithInvalidImage() throws Exception {
+		loginAs(1L);
+		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content", List.of("other"))))
+				.willThrow(new InvalidImageException());
+
+		mockMvc.perform(put("/api/posts/2")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"title": "title", "content": "content", "imageKeys": ["other"]}
+								"""))
+				.andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -238,7 +289,7 @@ class PostControllerTest {
 	@DisplayName("게시글 수정 실패 403 (작성자 아님)")
 	void updateByOtherUser() throws Exception {
 		loginAs(1L);
-		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content")))
+		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content", null)))
 				.willThrow(new NotPostAuthorException());
 
 		mockMvc.perform(put("/api/posts/2")
@@ -253,7 +304,7 @@ class PostControllerTest {
 	@DisplayName("게시글 수정 실패 404 (게시글 없음)")
 	void updateUnknownPost() throws Exception {
 		loginAs(1L);
-		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content")))
+		given(postService.update(1L, 2L, new UpdatePostRequest("title", "content", null)))
 				.willThrow(new PostNotFoundException());
 
 		mockMvc.perform(put("/api/posts/2")

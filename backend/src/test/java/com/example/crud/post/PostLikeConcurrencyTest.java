@@ -41,7 +41,7 @@ class PostLikeConcurrencyTest {
 	@BeforeEach
 	void setUp() {
 		User author = userRepository.save(new User(USERNAME_PREFIX + "author", "qwer1234"));
-		postId = postRepository.save(new Post("title", "content", author, List.of())).getId();
+		postId = postRepository.save(new Post("title", "content", author)).getId();
 		for (int i = 0; i < USER_COUNT; i++) {
 			userIds.add(userRepository.save(new User(USERNAME_PREFIX + i, "qwer1234")).getId());
 		}

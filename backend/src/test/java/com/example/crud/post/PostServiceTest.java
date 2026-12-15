@@ -4,14 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.example.crud.comment.CommentRepository;
 import com.example.crud.global.page.CursorResponse;
+import com.example.crud.image.Image;
+import com.example.crud.image.ImageRepository;
+import com.example.crud.image.ImageResponse;
 import com.example.crud.image.ImageStorage;
+import com.example.crud.image.InvalidImageException;
 import com.example.crud.user.User;
 import com.example.crud.user.UserNotFoundException;
 import com.example.crud.user.UserRepository;
@@ -50,6 +54,9 @@ class PostServiceTest {
 	private CommentRepository commentRepository;
 
 	@Mock
+	private ImageRepository imageRepository;
+
+	@Mock
 	private ImageStorage imageStorage;
 
 	@Mock
@@ -68,7 +75,7 @@ class PostServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		postService = new PostService(postRepository, userRepository, postLikeRepository, commentRepository, imageStorage, CLOCK,
+		postService = new PostService(postRepository, userRepository, postLikeRepository, commentRepository, imageRepository, imageStorage, CLOCK,
 				popularPostCache, new TransactionTemplate(transactionManager));
 	}
 
@@ -77,6 +84,8 @@ class PostServiceTest {
 	void create() {
 		given(userRepository.findById(1L)).willReturn(Optional.of(author));
 		given(postRepository.save(any())).willAnswer(returnsFirstArg());
+		given(imageRepository.attach(any(Post.class), eq(List.of("key1", "key2")), eq(1L), eq(NOW))).willReturn(2);
+		given(imageRepository.findImageKeysByPostId(null)).willReturn(List.of("key1", "key2"));
 		given(imageStorage.getUrl("key1")).willReturn("url1");
 		given(imageStorage.getUrl("key2")).willReturn("url2");
 
@@ -86,8 +95,30 @@ class PostServiceTest {
 		assertThat(response.content()).isEqualTo("content");
 		assertThat(response.author()).isEqualTo(new UserResponse(1L, "username"));
 		assertThat(response.createdAt()).isNotNull();
-		assertThat(response.imageUrls()).containsExactly("url1", "url2");
-		verify(postRepository).save(argThat(post -> imageKeysOf(post).equals(List.of("key1", "key2"))));
+		assertThat(response.images()).containsExactly(new ImageResponse("key1", "url1"), new ImageResponse("key2", "url2"));
+	}
+
+	@Test
+	@DisplayName("중복 key 처리")
+	void createWithDuplicateImages() {
+		given(userRepository.findById(1L)).willReturn(Optional.of(author));
+		given(postRepository.save(any())).willAnswer(returnsFirstArg());
+		given(imageRepository.attach(any(Post.class), eq(List.of("key1", "key2")), eq(1L), eq(NOW))).willReturn(2);
+
+		postService.create(1L, new CreatePostRequest("title", "content", List.of("key1", "key1", "key2")));
+
+		verify(imageRepository).attach(any(Post.class), eq(List.of("key1", "key2")), eq(1L), eq(NOW));
+	}
+
+	@Test
+	@DisplayName("게시글 작성 실패 (쓸 수 없는 사진)")
+	void createWithInvalidImage() {
+		given(userRepository.findById(1L)).willReturn(Optional.of(author));
+		given(postRepository.save(any())).willAnswer(returnsFirstArg());
+		given(imageRepository.attach(any(Post.class), eq(List.of("key1", "other")), eq(1L), eq(NOW))).willReturn(1);
+
+		assertThatThrownBy(() -> postService.create(1L, new CreatePostRequest("title", "content", List.of("key1", "other"))))
+				.isInstanceOf(InvalidImageException.class);
 	}
 
 	@Test
@@ -98,7 +129,8 @@ class PostServiceTest {
 
 		PostResponse response = postService.create(1L, new CreatePostRequest("title", "content", null));
 
-		assertThat(response.imageUrls()).isEmpty();
+		assertThat(response.images()).isEmpty();
+		verify(imageRepository, never()).attach(any(), any(), any(), any());
 	}
 
 	@Test
@@ -112,8 +144,9 @@ class PostServiceTest {
 	@Test
 	@DisplayName("게시글 조회 성공")
 	void getPost() {
-		Post post = new Post("title", "content", author, List.of("key1"));
+		Post post = new Post("title", "content", author);
 		ReflectionTestUtils.setField(post, "likeCount", 3L);
+		ReflectionTestUtils.setField(post, "images", List.of(new Image("key1", 1L, NOW)));
 		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 		given(imageStorage.getUrl("key1")).willReturn("url1");
 
@@ -121,7 +154,7 @@ class PostServiceTest {
 
 		assertThat(response.title()).isEqualTo("title");
 		assertThat(response.author()).isEqualTo(new UserResponse(1L, "username"));
-		assertThat(response.imageUrls()).containsExactly("url1");
+		assertThat(response.images()).containsExactly(new ImageResponse("key1", "url1"));
 		assertThat(response.likeCount()).isEqualTo(3L);
 	}
 
@@ -178,7 +211,7 @@ class PostServiceTest {
 	@Test
 	@DisplayName("좋아요 성공")
 	void like() {
-		Post post = new Post("title", "content", author, List.of());
+		Post post = new Post("title", "content", author);
 		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 		given(userRepository.findById(1L)).willReturn(Optional.of(author));
 
@@ -191,7 +224,7 @@ class PostServiceTest {
 	@Test
 	@DisplayName("좋아요 중복")
 	void likeTwice() {
-		Post post = new Post("title", "content", author, List.of());
+		Post post = new Post("title", "content", author);
 		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 		given(userRepository.findById(1L)).willReturn(Optional.of(author));
 		given(postLikeRepository.existsByPostIdAndUserId(1L, 1L)).willReturn(true);
@@ -205,7 +238,7 @@ class PostServiceTest {
 	@Test
 	@DisplayName("좋아요 중복 (unique 제약 위반)")
 	void likeConcurrently() {
-		Post post = new Post("title", "content", author, List.of());
+		Post post = new Post("title", "content", author);
 		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 		given(userRepository.findById(1L)).willReturn(Optional.of(author));
 		given(postLikeRepository.save(any())).willThrow(new DataIntegrityViolationException("unique"));
@@ -226,7 +259,7 @@ class PostServiceTest {
 	@Test
 	@DisplayName("좋아요 실패 (회원 없음)")
 	void likeWithUnknownUser() {
-		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author, List.of())));
+		given(postRepository.findById(1L)).willReturn(Optional.of(new Post("title", "content", author)));
 
 		assertThatThrownBy(() -> postService.like(1L, 1L))
 				.isInstanceOf(UserNotFoundException.class);
@@ -236,24 +269,72 @@ class PostServiceTest {
 	@Test
 	@DisplayName("게시글 수정 성공")
 	void update() {
-		Post post = new Post("title", "content", author, List.of());
+		Post post = new Post("title", "content", author);
 		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 
-		PostResponse response = postService.update(1L, 1L, new UpdatePostRequest("new title", "new content"));
+		PostResponse response = postService.update(1L, 1L, new UpdatePostRequest("new title", "new content", null));
 
 		assertThat(response.title()).isEqualTo("new title");
 		assertThat(response.content()).isEqualTo("new content");
 		assertThat(post.getTitle()).isEqualTo("new title");
 		assertThat(post.getContent()).isEqualTo("new content");
+		verify(imageRepository, never()).detachAllByPostId(any(), any());
+		verify(imageRepository, never()).detachByPostIdExcept(any(), any(), any());
+		verify(imageRepository, never()).attach(any(), any(), any(), any());
+	}
+
+	@Test
+	@DisplayName("사진 수정")
+	void updateImages() {
+		Post post = postWithId(1L);
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
+		given(imageRepository.findImageKeysByPostId(1L))
+				.willReturn(List.of("key1", "key2"), List.of("key2", "key3"));
+		given(imageRepository.attach(post, List.of("key3"), 1L, NOW)).willReturn(1);
+		given(imageStorage.getUrl("key2")).willReturn("url2");
+		given(imageStorage.getUrl("key3")).willReturn("url3");
+
+		PostResponse response = postService.update(1L, 1L,
+				new UpdatePostRequest("title", "content", List.of("key2", "key3")));
+
+		verify(imageRepository).detachByPostIdExcept(1L, List.of("key2", "key3"), NOW);
+		verify(imageRepository, never()).detachAllByPostId(any(), any());
+		assertThat(response.images()).containsExactly(new ImageResponse("key2", "url2"), new ImageResponse("key3", "url3"));
+	}
+
+	@Test
+	@DisplayName("사진 전부 삭제")
+	void updateRemovingAllImages() {
+		Post post = postWithId(1L);
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
+		given(imageRepository.findImageKeysByPostId(1L)).willReturn(List.of("key1"), List.of());
+
+		PostResponse response = postService.update(1L, 1L, new UpdatePostRequest("title", "content", List.of()));
+
+		verify(imageRepository).detachAllByPostId(1L, NOW);
+		verify(imageRepository, never()).detachByPostIdExcept(any(), any(), any());
+		verify(imageRepository, never()).attach(any(), any(), any(), any());
+		assertThat(response.images()).isEmpty();
+	}
+
+	@Test
+	@DisplayName("게시글 수정 실패 (쓸 수 없는 사진)")
+	void updateWithInvalidImage() {
+		Post post = postWithId(1L);
+		given(postRepository.findById(1L)).willReturn(Optional.of(post));
+		given(imageRepository.attach(post, List.of("other"), 1L, NOW)).willReturn(0);
+
+		assertThatThrownBy(() -> postService.update(1L, 1L, new UpdatePostRequest("title", "content", List.of("other"))))
+				.isInstanceOf(InvalidImageException.class);
 	}
 
 	@Test
 	@DisplayName("게시글 수정 실패 (작성자 아님)")
 	void updateByOtherUser() {
-		Post post = new Post("title", "content", author, List.of());
+		Post post = new Post("title", "content", author);
 		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 
-		assertThatThrownBy(() -> postService.update(2L, 1L, new UpdatePostRequest("new title", "new content")))
+		assertThatThrownBy(() -> postService.update(2L, 1L, new UpdatePostRequest("new title", "new content", null)))
 				.isInstanceOf(NotPostAuthorException.class);
 		assertThat(post.getTitle()).isEqualTo("title");
 		assertThat(post.getContent()).isEqualTo("content");
@@ -262,18 +343,19 @@ class PostServiceTest {
 	@Test
 	@DisplayName("게시글 수정 실패 (게시글 없음)")
 	void updateUnknownPost() {
-		assertThatThrownBy(() -> postService.update(1L, 1L, new UpdatePostRequest("new title", "new content")))
+		assertThatThrownBy(() -> postService.update(1L, 1L, new UpdatePostRequest("new title", "new content", null)))
 				.isInstanceOf(PostNotFoundException.class);
 	}
 
 	@Test
-	@DisplayName("게시글 삭제 성공 (댓글, 좋아요도 삭제)")
+	@DisplayName("게시글 삭제 성공 (사진은 떼고 댓글, 좋아요는 삭제)")
 	void delete() {
-		Post post = new Post("title", "content", author, List.of());
+		Post post = new Post("title", "content", author);
 		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 
 		postService.delete(1L, 1L);
 
+		verify(imageRepository).detachAllByPostId(1L, NOW);
 		verify(commentRepository).deleteAllByPostId(1L);
 		verify(postLikeRepository).deleteAllByPostId(1L);
 		verify(postRepository).delete(post);
@@ -282,11 +364,12 @@ class PostServiceTest {
 	@Test
 	@DisplayName("게시글 삭제 실패 (작성자 아님)")
 	void deleteByOtherUser() {
-		Post post = new Post("title", "content", author, List.of());
+		Post post = new Post("title", "content", author);
 		given(postRepository.findById(1L)).willReturn(Optional.of(post));
 
 		assertThatThrownBy(() -> postService.delete(2L, 1L))
 				.isInstanceOf(NotPostAuthorException.class);
+		verify(imageRepository, never()).detachAllByPostId(any(), any());
 		verify(commentRepository, never()).deleteAllByPostId(any());
 		verify(postLikeRepository, never()).deleteAllByPostId(any());
 		verify(postRepository, never()).delete(any());
@@ -305,14 +388,10 @@ class PostServiceTest {
 	}
 
 	private Post postWithId(Long id, long likeCount) {
-		Post post = new Post("title" + id, "content" + id, author, List.of());
+		Post post = new Post("title" + id, "content" + id, author);
 		ReflectionTestUtils.setField(post, "id", id);
 		ReflectionTestUtils.setField(post, "likeCount", likeCount);
 		return post;
-	}
-
-	private static List<String> imageKeysOf(Post post) {
-		return post.getImages().stream().map(PostImage::getImageKey).toList();
 	}
 
 }

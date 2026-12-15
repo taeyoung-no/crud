@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.example.crud.comment.CommentService;
-import com.example.crud.image.ImageStorage;
+import com.example.crud.image.ImageService;
 import com.example.crud.post.PostService;
 import com.example.crud.user.UserResponse;
 import com.example.crud.user.UserService;
@@ -46,7 +46,7 @@ class SecurityConfigTest {
 	private PostService postService;
 
 	@MockitoBean
-	private ImageStorage imageStorage;
+	private ImageService imageService;
 
 	@MockitoBean
 	private CommentService commentService;

@@ -28,8 +28,8 @@ class CommentRepositoryTest {
 	@DisplayName("특정 게시글 댓글 작성 시각 오름차순 정렬")
 	void findAllByPostIdOrderByIdAsc() {
 		User user = userRepository.save(new User("username", "qwer1234"));
-		Post post = postRepository.save(new Post("title", "content", user, List.of()));
-		Post otherPost = postRepository.save(new Post("title2", "content2", user, List.of()));
+		Post post = postRepository.save(new Post("title", "content", user));
+		Post otherPost = postRepository.save(new Post("title2", "content2", user));
 		commentRepository.save(new Comment(post, user, "comment1"));
 		commentRepository.save(new Comment(otherPost, user, "other"));
 		commentRepository.save(new Comment(post, user, "comment2"));
@@ -43,8 +43,8 @@ class CommentRepositoryTest {
 	@DisplayName("특정 게시글 댓글만 삭제")
 	void deleteAllByPostId() {
 		User user = userRepository.save(new User("username", "qwer1234"));
-		Post post = postRepository.save(new Post("title", "content", user, List.of()));
-		Post otherPost = postRepository.save(new Post("title2", "content2", user, List.of()));
+		Post post = postRepository.save(new Post("title", "content", user));
+		Post otherPost = postRepository.save(new Post("title2", "content2", user));
 		commentRepository.save(new Comment(post, user, "comment1"));
 		commentRepository.save(new Comment(post, user, "comment2"));
 		commentRepository.save(new Comment(otherPost, user, "other"));

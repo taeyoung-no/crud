@@ -42,7 +42,7 @@ class CommentServiceTest {
 	private CommentService commentService;
 
 	private final User author = new User(1L, "username", "encoded");
-	private final Post post = new Post("title", "content", author, List.of());
+	private final Post post = new Post("title", "content", author);
 	private final Comment comment = new Comment(post, author, "comment");
 
 	@Test
