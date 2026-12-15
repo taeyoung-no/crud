@@ -90,10 +90,10 @@ function PostDetailPage() {
             </div>
           )}
         </div>
-        {post.imageUrls.length > 0 && (
+        {post.images.length > 0 && (
           <div className="mb-6 space-y-4">
-            {post.imageUrls.map((url) => (
-              <img key={url} src={url} alt="" className="w-full max-h-[32rem] object-contain" />
+            {post.images.map((image) => (
+              <img key={image.key} src={image.url} alt="" className="w-full max-h-[32rem] object-contain" />
             ))}
           </div>
         )}

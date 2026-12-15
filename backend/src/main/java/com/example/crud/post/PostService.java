@@ -4,6 +4,7 @@ import com.example.crud.comment.CommentRepository;
 import com.example.crud.global.page.CursorResponse;
 import com.example.crud.image.Image;
 import com.example.crud.image.ImageRepository;
+import com.example.crud.image.ImageResponse;
 import com.example.crud.image.ImageStorage;
 import com.example.crud.image.InvalidImageException;
 import com.example.crud.user.User;
@@ -160,11 +161,11 @@ public class PostService {
 	}
 
 	private PostResponse toResponse(Post post, List<String> imageKeys) {
-		List<String> imageUrls = imageKeys.stream()
-				.map(imageStorage::getUrl)
+		List<ImageResponse> images = imageKeys.stream()
+				.map(key -> new ImageResponse(key, imageStorage.getUrl(key)))
 				.toList();
 		return new PostResponse(post.getId(), post.getTitle(), post.getContent(),
-				UserResponse.from(post.getAuthor()), post.getCreatedAt(), imageUrls,
+				UserResponse.from(post.getAuthor()), post.getCreatedAt(), images,
 				post.getLikeCount());
 	}
 

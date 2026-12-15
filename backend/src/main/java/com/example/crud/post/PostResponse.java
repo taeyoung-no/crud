@@ -1,5 +1,6 @@
 package com.example.crud.post;
 
+import com.example.crud.image.ImageResponse;
 import com.example.crud.user.UserResponse;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
@@ -11,6 +12,6 @@ public record PostResponse(
 		@NotNull String content,
 		@NotNull UserResponse author,
 		@NotNull LocalDateTime createdAt,
-		@NotNull List<String> imageUrls,
+		@NotNull List<ImageResponse> images,
 		@NotNull long likeCount) {
 }

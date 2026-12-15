@@ -219,6 +219,11 @@ export interface components {
         UpdatePostRequest: {
             title: string;
             content: string;
+            imageKeys?: string[];
+        };
+        ImageResponse: {
+            key: string;
+            url: string;
         };
         PostResponse: {
             /** Format: int64 */
@@ -228,7 +233,7 @@ export interface components {
             author: components["schemas"]["UserResponse"];
             /** Format: date-time */
             createdAt: string;
-            imageUrls: string[];
+            images: components["schemas"]["ImageResponse"][];
             /** Format: int64 */
             likeCount: number;
         };
