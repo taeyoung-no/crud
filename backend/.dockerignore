@@ -1,0 +1,8 @@
+.gradle
+build
+bin
+.idea
+seed
+script
+docker-compose.yml
+HELP.md
