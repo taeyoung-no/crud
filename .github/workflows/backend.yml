@@ -6,17 +6,22 @@ on:
     paths:
       - "backend/**"
       - ".github/workflows/backend.yml"
+      - ".github/scripts/deploy-backend.sh"
   pull_request:
     paths:
       - "backend/**"
       - ".github/workflows/backend.yml"
+      - ".github/scripts/deploy-backend.sh"
 
 permissions:
   contents: read
 
 concurrency:
   group: backend-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  AWS_REGION: ap-northeast-2
 
 jobs:
   test:
@@ -50,9 +55,6 @@ jobs:
           --health-timeout=5s
           --health-retries=20
 
-    env:
-      AWS_REGION: ap-northeast-2
-
     steps:
       - uses: actions/checkout@v7
 
@@ -65,3 +67,39 @@ jobs:
 
       - name: Test
         run: ./gradlew test
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        working-directory: backend
+        run: |
+          REPO=${{ steps.ecr.outputs.registry }}/crud-backend
+          docker build -t "$REPO:${{ github.sha }}" -t "$REPO:latest" .
+          docker push --all-tags "$REPO"
+          echo "IMAGE=$REPO:${{ github.sha }}" >> "$GITHUB_ENV"
+
+      - name: Deploy to EC2
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ec2-user
+          key: ${{ secrets.EC2_SSH_KEY }}
+          envs: IMAGE
+          script_path: .github/scripts/deploy-backend.sh
