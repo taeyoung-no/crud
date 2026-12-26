@@ -1,6 +1,6 @@
 # CRUD
 
-학습용 게시판 프로젝트입니다.
+학습용 게시판 프로젝트입니다. [링크](https://crud.taeyoung-no.com)
 
 ## 목차
 1. [개발 노트](#개발-노트)
@@ -33,9 +33,14 @@
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-6DB33F?logo=springsecurity&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-4479A1?logo=mysql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-FF4438?logo=redis&logoColor=white)
-![Amazon S3](https://img.shields.io/badge/Amazon%20S3-569A31?logo=amazons3&logoColor=white)
 ![k6](https://img.shields.io/badge/k6-7D64FF?logo=k6&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
+![Amazon S3](https://img.shields.io/badge/Amazon%20S3-569A31?logo=amazons3&logoColor=white)
+![Amazon EC2](https://img.shields.io/badge/Amazon%20EC2-FF9900)
+![Amazon RDS](https://img.shields.io/badge/Amazon%20RDS-527FFF)
+![Amazon ElastiCache](https://img.shields.io/badge/Amazon%20ElastiCache-C925D1)
+![Amazon CloudFront](https://img.shields.io/badge/Amazon%20CloudFront-8C4FFF)
 
 
 ## 로컬 실행
